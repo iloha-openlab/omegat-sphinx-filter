@@ -1,73 +1,81 @@
-# OmegaT plugin development skeleton
+# OmegaT Sphinx PO filter plugin
 
-## How to get skeleton into your project
+A file filter for [OmegaT](https://omegat.org/) to translate the PO files that
+[Sphinx](https://www.sphinx-doc.org/) generates (`sphinx-build -b gettext`, `sphinx-intl update`).
 
-It is recommend to use `Use this template` button on upper-right side of github project page,
-to create your project repository.
+It reads and writes PO files exactly like OmegaT's built-in PO filter, and in addition protects the
+reStructuredText inline markup in the messages, so that a translation cannot break it:
 
-![](https://docs.github.com/assets/images/help/repository/use-this-template-button.png)
+| Markup in the source | Handling |
+|---|---|
+| ` ``literal`` ` | protected as a whole |
+| `` `text` `` (default role) | protected as a whole (option: translate) |
+| `` :ref:`label` ``, `` :doc:`path` ``, `` :kbd:`Ctrl+S` ``, `` :py:func:`name` ``, … (roles not to translate) | protected as a whole |
+| `\|substitution\|`, `[#]_`, `[1]_`, `[#name]_`, `[*]_`, `[CITATION]_` | protected as a whole |
 
-## Gradle DSL
+Protected markup appears as a tag in OmegaT's editor; OmegaT's tag validation reports translations in which
+it is missing or altered. Markup whose content is translated, such as `` :guilabel:`Save` ``,
+`` :ref:`Text <label>` ``, `` `Text <https://…>`_ ``, `**strong**` and `*emphasis*`, is left as text for now.
 
-There are two examples in skeleton; Groovy DSL(`build.gradle`) and Kotlin DSL(`build.gradle.kts`)
-When you prefer Groovy DSL, please rename `build.gradle.disabled` to `build.gradle` and remove `build.gradle.kts`.
+Inline markup is recognized following the
+[inline markup recognition rules](https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#inline-markup-recognition-rules)
+of reStructuredText, as docutils applies them. For example, ` この``from``句は ` is not markup for docutils
+(a Japanese letter touches the markup), so it is not protected either.
 
-## Where you should change?
+## Requirements
 
-Here is a hint for modifications.
-
-- Source code: `src/main/<lang>/*`
-- Test code: `src/test/<lang>/*` and `src/test/resources/*`
-- Project.name in `settings.gradle`
-- Properties: description, title, website and category
-- Plugin Main class name in `build.gradle.kts`.
-- Coding rules: `config/checkstyle/checkstyle.xml`
-
-## Build system
-
-This skeleton use a Gradle build system as same as OmegaT version 4.3.0 and later.
-
-## Dependency
-
-OmegaT and dependencies are located on remote maven repositories.
-It is necessary to connect the internet to compile your project.
-
-Current skeleton example refers OmegaT 6.1.1.
-
-All complex configurations to refer OmegaT core are handled by
-`gradle-omegat-plugin`.
-
-## FatJar(ShadowJar)
-
-OmegaT considered a plugin is a single jar file. If it is depend on some libraries, 
-you should ship your plugin with these libraries.
-It is why generating a FatJar, a single jar file with all runtime dependencies
-which is not provided with OmegaT.
-
-`gradle-omegat-plugin` offers special gradle configuration `ParckIntoJar`.
-When specified it, gradle will generate a proper FatJar for you.
-
-
-## Where is a built artifact?
-
-You can find distribution files in `build/distributions/*.zip`.
-Also you can find jar files at `build/libs/`
-
-## Test report
-
-You will find a test results report at `build/reports/` and can show it with your favorite web browser.
-
-## Github actions
-
-There is an example script to use Github Actions for CI/CD.
-
+OmegaT 6.1.1 or later. The plugin reports an error on older versions and does not register the filter.
 
 ## Installation
 
-You can get a plugin jar file from zip distribution file.
-OmegaT plugin should be placed in `$HOME/.omegat/plugin` or `C:\Program Files\OmegaT\plugin`
-depending on your operating system.
+1. Download the zip file from the releases page and extract the jar file from it.
+2. Put the jar file into the `plugins` folder of your OmegaT configuration folder
+   (`Options > Access Configuration Folder` opens it; create `plugins` if it does not exist), or into the
+   `plugins` folder of the OmegaT installation.
+3. Restart OmegaT.
+
+## Use the filter instead of the built-in PO filter
+
+OmegaT uses the first enabled filter that accepts a file, and the built-in PO filter comes first. Disable it
+and enable this filter, either for all projects or for one project:
+
+- All projects: `Options > Preferences… > Global File Filters`.
+- One project: `Project > Properties… > Local File Filters…`, then check *Use local file filter settings*.
+
+In the list of filters:
+
+1. Uncheck **PO** (the built-in PO filter).
+2. Check **PO files (Sphinx / reStructuredText)**.
+3. Select it and press `Options…` to change its options if needed.
+4. Close the dialogs with `OK` and reload the project (`Project > Reload`).
+
+Do the opposite to go back to the built-in filter.
+
+## Options
+
+Besides the options of the built-in PO filter:
+
+| Option | Default | Meaning |
+|---|---|---|
+| Protect reStructuredText inline markup | on | Off: the filter behaves exactly like the built-in PO filter. |
+| Roles not to translate | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math,class,func,meth,attr,mod,data,const,exc,obj,samp,command,code,*:*` | Comma separated role names whose content is protected. `*` matches any characters: `py:*`, or `*:*` for every role with a domain. `Defaults` restores the list. |
+| Interpreted text without role (`` `text` ``) | Protect | `Translate` leaves the text translatable. |
+
+In `omegat/filters.xml` of a project, the options are stored as `inlineMarkup` (`rst` / `none`),
+`rstNonTranslatableRoles` and `rstDefaultRole` (`protect` / `translate`).
+
+## Build
+
+```
+./gradlew build       # compile, test, check formatting
+./gradlew distZip     # build/distributions/*.zip
+```
+
+Gradle runs on JDK 17; the plugin is compiled for Java 11.
 
 ## License
 
-This project is distributed under the GNU general public license version 3 or later.
+GNU General Public License version 3 or later. See `COPYING`.
+
+The PO filter is derived from the PO filter of OmegaT 6.1.1. The opener/closer pairs used to recognize inline
+markup are taken from docutils (2-Clause BSD license).

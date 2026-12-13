@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 ## [Unreleased]
 
 ### Added
+- PO filter "PO files (Sphinx / reStructuredText)", derived from the PO filter of OmegaT 6.1.1, with the same
+  options and output.
+- Protection of reStructuredText inline markup as OmegaT tags: inline literals, roles not to translate,
+  interpreted text with the default role, substitution, footnote and citation references.
+- Options `inlineMarkup`, `rstNonTranslatableRoles` and `rstDefaultRole`, also in the options dialog.
+- Error message on OmegaT versions older than 6.1.1.
 
 ### Changed
 
