@@ -30,7 +30,7 @@ paths:
 | キー | 値 | 既定 |
 |---|---|---|
 | `inlineMarkup` | `none` / `rst` | `rst` |
-| `rstNonTranslatableRoles` | カンマ区切り | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math` |
+| `rstNonTranslatableRoles` | カンマ区切り（`*` はワイルドカード） | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math,class,func,meth,attr,mod,data,const,exc,obj,samp,command,code,*:*` |
 | `rstDefaultRole` | `protect` / `translate` | `protect` |
 | `rstCjkBoundary` | `off` / `warn` / `fix` | `off` |
 
