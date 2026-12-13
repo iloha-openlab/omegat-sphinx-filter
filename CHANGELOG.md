@@ -16,8 +16,16 @@ All notable changes to this project will be documented in this file.
 - Options `inlineMarkup`, `rstNonTranslatableRoles`, `rstDefaultRole` and `rstCjkBoundary`, also in the options
   dialog.
 - Error message on OmegaT versions older than 6.1.1.
+- Protection of MyST (Markdown) inline markup for messages from `.md` and `.ipynb` files: code, roles, links,
+  reference links, images, autolinks, footnote references, raw HTML, attributes, strong and emphasis, including
+  nested markup such as code in a link.
+- `inlineMarkup` values `myst` and `auto`: `auto` chooses reStructuredText or MyST for each entry by the
+  extension of its reference comments, leaves other entries unprotected and logs their number.
 
 ### Changed
+- The default of `inlineMarkup` is `auto` (was `rst`); projects that stored `rst` or `none` are not affected.
+- `rstCjkBoundary` applies to reStructuredText entries only.
+- The options dialog chooses the inline markup with a list instead of a check box.
 
 ### Fixed
 

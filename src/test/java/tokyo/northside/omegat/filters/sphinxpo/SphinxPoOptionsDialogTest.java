@@ -29,7 +29,6 @@ import java.util.Locale;
 import java.util.Map;
 
 import javax.swing.AbstractButton;
-import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
 import javax.swing.JTextField;
 import javax.swing.SwingUtilities;
@@ -37,7 +36,7 @@ import javax.swing.SwingUtilities;
 import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
-import tokyo.northside.omegat.filters.sphinxpo.rst.RstInlineMarkupProtector;
+import tokyo.northside.omegat.filters.sphinxpo.markup.RoleSet;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -58,17 +57,16 @@ public class SphinxPoOptionsDialogTest {
     @Test
     public void testDefaults() throws Exception {
         Map<String, String> result = runDialog(Collections.emptyMap(), d -> {
-            assertTrue(find(d, JCheckBox.class, "Protect reStructuredText inline markup")
-                    .isSelected());
+            assertEquals(0, labelled(d, MARKUP_LABEL).getSelectedIndex());
             assertEquals(
-                    RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
+                    RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
                     find(d, JTextField.class, null).getText());
-            assertEquals(0, find(d, JComboBox.class, null).getSelectedIndex());
+            assertEquals(0, labelled(d, DEFAULT_ROLE_LABEL).getSelectedIndex());
             assertEquals(0, labelled(d, CJK_LABEL).getSelectedIndex());
         });
-        assertEquals(SphinxPoFilter.INLINE_MARKUP_RST, result.get(SphinxPoFilter.OPTION_INLINE_MARKUP));
+        assertEquals(SphinxPoFilter.INLINE_MARKUP_AUTO, result.get(SphinxPoFilter.OPTION_INLINE_MARKUP));
         assertEquals(
-                RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
+                RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
                 result.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES));
         assertEquals(SphinxPoFilter.RST_DEFAULT_ROLE_PROTECT, result.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE));
         assertEquals(SphinxPoFilter.RST_CJK_BOUNDARY_OFF, result.get(SphinxPoFilter.OPTION_RST_CJK_BOUNDARY));
@@ -84,10 +82,10 @@ public class SphinxPoOptionsDialogTest {
         options.put(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE, SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE);
         options.put(SphinxPoFilter.OPTION_RST_CJK_BOUNDARY, SphinxPoFilter.RST_CJK_BOUNDARY_WARN);
         Map<String, String> result = runDialog(options, d -> {
-            JCheckBox markup = find(d, JCheckBox.class, "Protect reStructuredText inline markup");
+            JComboBox<?> markup = labelled(d, MARKUP_LABEL);
             JTextField roles = find(d, JTextField.class, null);
-            JComboBox<?> defaultRole = find(d, JComboBox.class, null);
-            assertFalse(markup.isSelected());
+            JComboBox<?> defaultRole = labelled(d, DEFAULT_ROLE_LABEL);
+            assertEquals(3, markup.getSelectedIndex());
             assertFalse("disabled while markup handling is off", roles.isEnabled());
             assertEquals("ref,doc", roles.getText());
             assertEquals(1, defaultRole.getSelectedIndex());
@@ -95,8 +93,15 @@ public class SphinxPoOptionsDialogTest {
             assertEquals(1, cjk.getSelectedIndex());
             assertFalse(cjk.isEnabled());
 
-            markup.doClick();
+            // MyST: the roles apply, the reStructuredText options do not
+            markup.setSelectedIndex(2);
             assertTrue(roles.isEnabled());
+            assertFalse(defaultRole.isEnabled());
+            assertFalse(cjk.isEnabled());
+
+            markup.setSelectedIndex(1);
+            assertTrue(roles.isEnabled());
+            assertTrue(defaultRole.isEnabled());
             roles.setText(" guilabel, py:* ");
             defaultRole.setSelectedIndex(0);
             assertTrue(cjk.isEnabled());
@@ -114,8 +119,16 @@ public class SphinxPoOptionsDialogTest {
                 Collections.singletonMap(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES, ""),
                 d -> find(d, AbstractButton.class, "Defaults").doClick());
         assertEquals(
-                RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
+                RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
                 result.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES));
+    }
+
+    @Test
+    public void testUnknownInlineMarkupIsAuto() throws Exception {
+        Map<String, String> result = runDialog(
+                Collections.singletonMap(SphinxPoFilter.OPTION_INLINE_MARKUP, "markdown"),
+                d -> assertEquals(0, labelled(d, MARKUP_LABEL).getSelectedIndex()));
+        assertEquals(SphinxPoFilter.INLINE_MARKUP_AUTO, result.get(SphinxPoFilter.OPTION_INLINE_MARKUP));
     }
 
     // ------------------------------------------------------------------ helpers
@@ -169,6 +182,8 @@ public class SphinxPoOptionsDialogTest {
     }
 
     private static final String CJK_LABEL = "Markup touching CJK text in translations:";
+    private static final String MARKUP_LABEL = "Inline markup to protect:";
+    private static final String DEFAULT_ROLE_LABEL = "Interpreted text without role (`text`):";
 
     /** The combo box of the label with the given text. */
     private static JComboBox<?> labelled(Container root, String text) {

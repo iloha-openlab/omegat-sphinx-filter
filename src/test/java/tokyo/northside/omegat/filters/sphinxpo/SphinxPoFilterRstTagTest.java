@@ -206,9 +206,9 @@ public class SphinxPoFilterRstTagTest extends TestFilterBase {
 
     @Test
     public void testTagNamesAvoidTextOfTheSource() {
-        RstMarkupAdapter adapter = RstMarkupAdapter.fromOptions(Collections.emptyMap());
+        MarkupAdapter adapter = MarkupAdapter.rst(Collections.emptyMap());
         // "<g0>" is already in the source as text (in a literal), so the role gets another number
-        RstMarkupAdapter.Segment s = adapter.segment("Type ``<g0>`` in :guilabel:`Find`.");
+        MarkupAdapter.Segment s = adapter.segment("Type ``<g0>`` in :guilabel:`Find`.");
         assertEquals("Type ``<g0>`` in <g1>Find</g1>.", s.getText());
         assertEquals("Type ``<g0>`` in :guilabel:`Suchen`.", s.restore("Type ``<g0>`` in <g1>Suchen</g1>."));
     }
@@ -231,8 +231,8 @@ public class SphinxPoFilterRstTagTest extends TestFilterBase {
 
     @Test
     public void testTranslationMarkupWithOtherTargetStaysText() {
-        RstMarkupAdapter adapter = RstMarkupAdapter.fromOptions(Collections.emptyMap());
-        RstMarkupAdapter.Segment s = adapter.segment("See `the site <https://example.org>`_.");
+        MarkupAdapter adapter = MarkupAdapter.rst(Collections.emptyMap());
+        MarkupAdapter.Segment s = adapter.segment("See `the site <https://example.org>`_.");
         // the translator changed the URL: it is not the source's markup any more
         assertEquals("`サイト <https://example.org/ja>`_ を見てください。", s.toTags("`サイト <https://example.org/ja>`_ を見てください。"));
         assertEquals("<a0>サイト</a0> を見てください。", s.toTags("`サイト <https://example.org>`_ を見てください。"));
@@ -240,8 +240,8 @@ public class SphinxPoFilterRstTagTest extends TestFilterBase {
 
     @Test
     public void testSameMarkupTwiceInSourceAndTranslation() {
-        RstMarkupAdapter adapter = RstMarkupAdapter.fromOptions(Collections.emptyMap());
-        RstMarkupAdapter.Segment s = adapter.segment("Press :guilabel:`OK` or :guilabel:`Cancel`.");
+        MarkupAdapter adapter = MarkupAdapter.rst(Collections.emptyMap());
+        MarkupAdapter.Segment s = adapter.segment("Press :guilabel:`OK` or :guilabel:`Cancel`.");
         assertEquals("Press <g0>OK</g0> or <g1>Cancel</g1>.", s.getText());
         // identical markup is assigned in order of appearance
         assertEquals("<g0>取消</g0> か <g1>了解</g1> を押します。", s.toTags(":guilabel:`取消` か :guilabel:`了解` を押します。"));
@@ -267,8 +267,8 @@ public class SphinxPoFilterRstTagTest extends TestFilterBase {
 
     @Test
     public void testUnknownTagLikeTextIsKept() {
-        RstMarkupAdapter adapter = RstMarkupAdapter.fromOptions(Collections.emptyMap());
-        RstMarkupAdapter.Segment s = adapter.segment("Click :guilabel:`OK`.");
+        MarkupAdapter adapter = MarkupAdapter.rst(Collections.emptyMap());
+        MarkupAdapter.Segment s = adapter.segment("Click :guilabel:`OK`.");
         assertEquals(":guilabel:`了解` <x9> をクリック", s.restore("<g0>了解</g0> <x9> をクリック"));
     }
 

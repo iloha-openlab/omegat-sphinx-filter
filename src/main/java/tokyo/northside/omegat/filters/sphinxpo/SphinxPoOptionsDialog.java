@@ -42,7 +42,7 @@ import javax.swing.AbstractAction;
 
 import org.omegat.util.gui.StaticUIUtils;
 
-import tokyo.northside.omegat.filters.sphinxpo.rst.RstInlineMarkupProtector;
+import tokyo.northside.omegat.filters.sphinxpo.markup.RoleSet;
 
 /**
  * Modal dialog to edit the PO filter options.
@@ -274,10 +274,18 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
 
     private int returnStatus = RET_CANCEL;
 
-    // ------------------------------------------------------------------ reStructuredText options
+    // ------------------------------------------------------------------ inline markup options
     // Added for the Sphinx PO filter outside of the generated code, so that the .form file stays as in OmegaT.
 
-    private javax.swing.JCheckBox rstInlineMarkupCB;
+    private javax.swing.JLabel inlineMarkupLabel;
+    private javax.swing.JComboBox<String> inlineMarkupCB;
+    /** Option values in the order of {@link #inlineMarkupCB}. */
+    private static final String[] INLINE_MARKUP_VALUES = {
+        SphinxPoFilter.INLINE_MARKUP_AUTO,
+        SphinxPoFilter.INLINE_MARKUP_RST,
+        SphinxPoFilter.INLINE_MARKUP_MYST,
+        SphinxPoFilter.INLINE_MARKUP_NONE
+    };
     private javax.swing.JLabel rstRolesLabel;
     private javax.swing.JTextField rstRolesTF;
     private javax.swing.JButton rstRolesResetButton;
@@ -295,9 +303,19 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         rstPanel.setBorder(javax.swing.BorderFactory.createTitledBorder(
                 SphinxPoStrings.getString("RST_OPTIONS_TITLE")));
 
-        rstInlineMarkupCB = new javax.swing.JCheckBox();
-        org.openide.awt.Mnemonics.setLocalizedText(rstInlineMarkupCB, SphinxPoStrings.getString("RST_INLINE_MARKUP"));
-        rstInlineMarkupCB.addActionListener(e -> updateRstEnabled());
+        inlineMarkupLabel = new javax.swing.JLabel();
+        org.openide.awt.Mnemonics.setLocalizedText(inlineMarkupLabel, SphinxPoStrings.getString("INLINE_MARKUP"));
+        inlineMarkupCB = new javax.swing.JComboBox<>(new String[] {
+            SphinxPoStrings.getString("INLINE_MARKUP_AUTO"),
+            SphinxPoStrings.getString("INLINE_MARKUP_RST"),
+            SphinxPoStrings.getString("INLINE_MARKUP_MYST"),
+            SphinxPoStrings.getString("INLINE_MARKUP_NONE")
+        });
+        String markupTooltip = SphinxPoStrings.getString("INLINE_MARKUP_TOOLTIP");
+        inlineMarkupLabel.setToolTipText(markupTooltip);
+        inlineMarkupCB.setToolTipText(markupTooltip);
+        inlineMarkupLabel.setLabelFor(inlineMarkupCB);
+        inlineMarkupCB.addActionListener(e -> updateRstEnabled());
 
         rstRolesLabel = new javax.swing.JLabel();
         org.openide.awt.Mnemonics.setLocalizedText(rstRolesLabel,
@@ -309,7 +327,7 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         org.openide.awt.Mnemonics.setLocalizedText(rstRolesResetButton,
                 SphinxPoStrings.getString("RST_NON_TRANSLATABLE_ROLES_RESET"));
         rstRolesResetButton.addActionListener(
-                e -> rstRolesTF.setText(RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST));
+                e -> rstRolesTF.setText(RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES_LIST));
 
         rstDefaultRoleLabel = new javax.swing.JLabel(SphinxPoStrings.getString("RST_DEFAULT_ROLE"));
         rstDefaultRoleCB = new javax.swing.JComboBox<>(new String[] {
@@ -335,8 +353,10 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         c.anchor = java.awt.GridBagConstraints.WEST;
         c.gridx = 0;
         c.gridy = 0;
-        c.gridwidth = 3;
-        rstPanel.add(rstInlineMarkupCB, c);
+        rstPanel.add(inlineMarkupLabel, c);
+        c.gridx = 1;
+        c.gridwidth = 2;
+        rstPanel.add(inlineMarkupCB, c);
 
         c = new java.awt.GridBagConstraints();
         c.insets = insets;
@@ -382,10 +402,10 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
     }
 
     private void loadRstOptions(Map<String, String> options) {
-        rstInlineMarkupCB.setSelected(!SphinxPoFilter.INLINE_MARKUP_NONE.equalsIgnoreCase(
-                options.get(SphinxPoFilter.OPTION_INLINE_MARKUP)));
+        inlineMarkupCB.setSelectedIndex(java.util.Arrays.asList(INLINE_MARKUP_VALUES)
+                .indexOf(SphinxPoFilter.inlineMarkupOption(options)));
         String roles = options.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES);
-        rstRolesTF.setText(roles == null ? RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST : roles);
+        rstRolesTF.setText(roles == null ? RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES_LIST : roles);
         rstDefaultRoleCB.setSelectedIndex(SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE.equalsIgnoreCase(
                 options.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE)) ? 1 : 0);
         rstCjkBoundaryCB.setSelectedIndex(java.util.Arrays.asList(RST_CJK_BOUNDARY_VALUES)
@@ -394,8 +414,7 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
     }
 
     private void saveRstOptions() {
-        options.put(SphinxPoFilter.OPTION_INLINE_MARKUP, rstInlineMarkupCB.isSelected()
-                ? SphinxPoFilter.INLINE_MARKUP_RST : SphinxPoFilter.INLINE_MARKUP_NONE);
+        options.put(SphinxPoFilter.OPTION_INLINE_MARKUP, INLINE_MARKUP_VALUES[inlineMarkupCB.getSelectedIndex()]);
         options.put(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES, rstRolesTF.getText().trim());
         options.put(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE, rstDefaultRoleCB.getSelectedIndex() == 1
                 ? SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE : SphinxPoFilter.RST_DEFAULT_ROLE_PROTECT);
@@ -403,13 +422,16 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
     }
 
     private void updateRstEnabled() {
-        boolean enabled = rstInlineMarkupCB.isSelected();
+        String markup = INLINE_MARKUP_VALUES[inlineMarkupCB.getSelectedIndex()];
+        // the roles apply to reStructuredText and MyST, the other options to reStructuredText only
+        boolean enabled = !SphinxPoFilter.INLINE_MARKUP_NONE.equals(markup);
+        boolean rst = enabled && !SphinxPoFilter.INLINE_MARKUP_MYST.equals(markup);
         rstRolesLabel.setEnabled(enabled);
         rstRolesTF.setEnabled(enabled);
         rstRolesResetButton.setEnabled(enabled);
-        rstDefaultRoleLabel.setEnabled(enabled);
-        rstDefaultRoleCB.setEnabled(enabled);
-        rstCjkBoundaryLabel.setEnabled(enabled);
-        rstCjkBoundaryCB.setEnabled(enabled);
+        rstDefaultRoleLabel.setEnabled(rst);
+        rstDefaultRoleCB.setEnabled(rst);
+        rstCjkBoundaryLabel.setEnabled(rst);
+        rstCjkBoundaryCB.setEnabled(rst);
     }
 }

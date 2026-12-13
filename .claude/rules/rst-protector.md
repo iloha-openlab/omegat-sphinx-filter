@@ -8,6 +8,8 @@ paths:
 
 ## 構成（OmegaT に依存しない純 Java）
 
+`InlineMarkupProtector`・`MarkupSpan`・`RoleSet` は段階 6 で中立な `markup` パッケージへ移した（MyST 部品と共通）。
+
 ```
 interface InlineMarkupProtector {
     List<MarkupSpan> find(String text);   // 位置・種類・保護/翻訳対象の区別を返す

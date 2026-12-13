@@ -38,8 +38,8 @@ Sphinx が生成する PO の参照コメント（`#: ../../docs/foo.rst:12`）�
 
 | キー | 値 | 既定 |
 |---|---|---|
-| `inlineMarkup` | `none` / `rst`（段階 6 で `myst` / `auto` を追加） | 段階 5 までは `rst`、段階 6 で `auto` に変更 |
-| `rstNonTranslatableRoles` | カンマ区切り | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math` |
+| `inlineMarkup` | `none` / `rst` / `myst` / `auto`（未知の値は `auto`） | `auto`（段階 5 までは `rst`） |
+| `rstNonTranslatableRoles`（MyST のロールにも適用） | カンマ区切り | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math` |
 | `rstDefaultRole` | `protect` / `translate` | `protect` |
 | `rstCjkBoundary` | `off` / `warn` / `fix` | `off` |
 

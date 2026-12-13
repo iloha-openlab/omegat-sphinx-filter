@@ -32,41 +32,55 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import tokyo.northside.omegat.filters.sphinxpo.markup.InlineMarkupProtector;
+import tokyo.northside.omegat.filters.sphinxpo.markup.MarkupSpan;
+import tokyo.northside.omegat.filters.sphinxpo.markup.MarkupSyntax;
+import tokyo.northside.omegat.filters.sphinxpo.markup.RoleSet;
+import tokyo.northside.omegat.filters.sphinxpo.myst.MystInlineMarkupProtector;
 import tokyo.northside.omegat.filters.sphinxpo.rst.CjkBoundary;
-import tokyo.northside.omegat.filters.sphinxpo.rst.InlineMarkupProtector;
-import tokyo.northside.omegat.filters.sphinxpo.rst.MarkupSpan;
 import tokyo.northside.omegat.filters.sphinxpo.rst.RstInlineMarkupProtector;
 
 /**
  * Converts the inline markup found by an {@link InlineMarkupProtector} into OmegaT's protected parts and tags, and
- * back. This is the only place where the OmegaT-independent {@code rst} package meets OmegaT's data types.
+ * back. This is the only place where the OmegaT-independent {@code markup}, {@code rst} and {@code myst} packages
+ * meet OmegaT's data types.
  */
-final class RstMarkupAdapter {
+final class MarkupAdapter {
 
     private final InlineMarkupProtector protector;
+    private final MarkupSyntax syntax;
 
-    RstMarkupAdapter(InlineMarkupProtector protector) {
+    MarkupAdapter(InlineMarkupProtector protector, MarkupSyntax syntax) {
         this.protector = protector;
+        this.syntax = syntax;
     }
 
-    /**
-     * Creates the adapter configured by the filter options.
-     *
-     * @return the adapter, or null when inline markup handling is off ({@code inlineMarkup=none})
-     */
-    static RstMarkupAdapter fromOptions(Map<String, String> options) {
-        if (SphinxPoFilter.INLINE_MARKUP_NONE.equalsIgnoreCase(options.get(SphinxPoFilter.OPTION_INLINE_MARKUP))) {
-            return null;
-        }
-        String roles = options.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES);
-        Set<String> nonTranslatableRoles = roles == null
-                ? RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES
-                : RstInlineMarkupProtector.parseRoleList(roles);
+    /** The markup language this adapter handles. */
+    MarkupSyntax getSyntax() {
+        return syntax;
+    }
+
+    /** Creates the reStructuredText adapter configured by the filter options. */
+    static MarkupAdapter rst(Map<String, String> options) {
         RstInlineMarkupProtector.DefaultRole defaultRole = SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE.equalsIgnoreCase(
                         options.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE))
                 ? RstInlineMarkupProtector.DefaultRole.TRANSLATE
                 : RstInlineMarkupProtector.DefaultRole.PROTECT;
-        return new RstMarkupAdapter(new RstInlineMarkupProtector(nonTranslatableRoles, defaultRole));
+        return new MarkupAdapter(
+                new RstInlineMarkupProtector(nonTranslatableRoles(options), defaultRole), MarkupSyntax.RST);
+    }
+
+    /** Creates the MyST adapter configured by the filter options. */
+    static MarkupAdapter myst(Map<String, String> options) {
+        // TODO(stage 6): no option for the MyST extension dollarmath yet; LinkML does not enable it
+        return new MarkupAdapter(
+                new MystInlineMarkupProtector(new RoleSet(nonTranslatableRoles(options)), false), MarkupSyntax.MYST);
+    }
+
+    /** Option {@code rstNonTranslatableRoles}, which applies to the roles of MyST as well. */
+    private static Set<String> nonTranslatableRoles(Map<String, String> options) {
+        String roles = options.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES);
+        return roles == null ? RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES : RoleSet.parseRoleList(roles);
     }
 
     /**
@@ -108,9 +122,8 @@ final class RstMarkupAdapter {
             parts.add(toProtectedPart(span.text(text), details(text, span)));
         }
 
-        StringBuilder tagged = new StringBuilder();
         List<TagPair> pairs = new ArrayList<>();
-        int pos = 0;
+        List<Replacement> replacements = new ArrayList<>();
         int number = 0;
         for (MarkupSpan span : spans) {
             if (!span.isTranslatableContent()) {
@@ -125,20 +138,45 @@ final class RstMarkupAdapter {
                     "<" + letter + number + ">", "</" + letter + number + ">", span.prefix(text), span.suffix(text));
             number++;
             pairs.add(pair);
-            tagged.append(text, pos, span.getStart())
-                    .append(pair.open)
-                    .append(span.content(text))
-                    .append(pair.close);
-            pos = span.getEnd();
+            replacements.add(new Replacement(span.getStart(), span.getContentStart(), pair.open));
+            replacements.add(new Replacement(span.getContentEnd(), span.getEnd(), pair.close));
             parts.add(toTagPart(pair.open, pair.openOriginal));
             parts.add(toTagPart(pair.close, pair.closeOriginal));
         }
-        tagged.append(text, pos, text.length());
+        String tagged = Replacement.apply(text, replacements);
         List<String> wholeTexts = new ArrayList<>(whole.size());
         for (MarkupSpan span : whole) {
             wholeTexts.add(span.text(text));
         }
-        return new Segment(tagged.toString(), parts.isEmpty() ? null : parts, pairs, wholeTexts, protector);
+        return new Segment(tagged, parts.isEmpty() ? null : parts, pairs, wholeTexts, protector);
+    }
+
+    /**
+     * Text {@code [start, end)} replaced by a tag: the prefix or suffix of markup with translatable content. Those of
+     * nested markup do not overlap, so replacements apply in order of position.
+     */
+    private static final class Replacement {
+        final int start;
+        final int end;
+        final String tag;
+
+        Replacement(int start, int end, String tag) {
+            this.start = start;
+            this.end = end;
+            this.tag = tag;
+        }
+
+        static String apply(String text, List<Replacement> replacements) {
+            List<Replacement> sorted = new ArrayList<>(replacements);
+            sorted.sort(Comparator.comparingInt((Replacement r) -> r.start).thenComparingInt(r -> r.end));
+            StringBuilder sb = new StringBuilder(text.length() + 8 * sorted.size());
+            int pos = 0;
+            for (Replacement r : sorted) {
+                sb.append(text, pos, r.start).append(r.tag);
+                pos = r.end;
+            }
+            return sb.append(text, pos, text.length()).toString();
+        }
     }
 
     /** Tag letter by kind of markup, as OmegaT uses the first letter of an element name. */
@@ -147,8 +185,15 @@ final class RstMarkupAdapter {
             case ROLE:
                 char c = span.getRole().charAt(0);
                 return c >= 'a' && c <= 'z' ? c : 'r';
+            case HTML:
+                char h = span.getRole().charAt(0);
+                return h >= 'a' && h <= 'z' ? h : 'h';
             case HYPERLINK_REFERENCE:
                 return 'a';
+            case IMAGE:
+                return 'm';
+            case ATTRIBUTES:
+                return 's';
             case STRONG:
                 return 'b';
             case EMPHASIS:
@@ -314,8 +359,7 @@ final class RstMarkupAdapter {
                 return translation;
             }
             boolean[] used = new boolean[pairs.size()];
-            StringBuilder sb = new StringBuilder();
-            int pos = 0;
+            List<Replacement> replacements = new ArrayList<>();
             for (MarkupSpan span : protector.find(translation)) {
                 if (!span.isTranslatableContent()) {
                     continue;
@@ -326,17 +370,13 @@ final class RstMarkupAdapter {
                     TagPair pair = pairs.get(i);
                     if (!used[i] && pair.openOriginal.equals(prefix) && pair.closeOriginal.equals(suffix)) {
                         used[i] = true;
-                        sb.append(translation, pos, span.getStart())
-                                .append(pair.open)
-                                .append(span.content(translation))
-                                .append(pair.close);
-                        pos = span.getEnd();
+                        replacements.add(new Replacement(span.getStart(), span.getContentStart(), pair.open));
+                        replacements.add(new Replacement(span.getContentEnd(), span.getEnd(), pair.close));
                         break;
                     }
                 }
             }
-            sb.append(translation, pos, translation.length());
-            return sb.toString();
+            return Replacement.apply(translation, replacements);
         }
     }
 
@@ -398,7 +438,10 @@ final class RstMarkupAdapter {
     }
 
     /** Text of the tooltip of the tag. */
-    private static String details(String text, MarkupSpan span) {
+    private String details(String text, MarkupSpan span) {
+        if (syntax == MarkupSyntax.MYST) {
+            return mystDetails(text, span);
+        }
         switch (span.getKind()) {
             case LITERAL:
                 return SphinxPoStrings.getString("RST_DETAILS_LITERAL");
@@ -414,6 +457,32 @@ final class RstMarkupAdapter {
                 return SphinxPoStrings.getString("RST_DETAILS_FOOTNOTE");
             case CITATION_REFERENCE:
                 return SphinxPoStrings.getString("RST_DETAILS_CITATION");
+            default:
+                return span.text(text);
+        }
+    }
+
+    /** Text of the tooltip of a MyST tag. */
+    private static String mystDetails(String text, MarkupSpan span) {
+        switch (span.getKind()) {
+            case LITERAL:
+                return SphinxPoStrings.getString("MYST_DETAILS_CODE");
+            case ROLE:
+                return SphinxPoStrings.getString("MYST_DETAILS_ROLE", "{" + span.getRole() + "}");
+            case HYPERLINK_REFERENCE:
+                return SphinxPoStrings.getString("MYST_DETAILS_LINK");
+            case IMAGE:
+                return SphinxPoStrings.getString("MYST_DETAILS_IMAGE");
+            case AUTOLINK:
+                return SphinxPoStrings.getString("MYST_DETAILS_AUTOLINK");
+            case FOOTNOTE_REFERENCE:
+                return SphinxPoStrings.getString("MYST_DETAILS_FOOTNOTE");
+            case HTML:
+                return SphinxPoStrings.getString("MYST_DETAILS_HTML");
+            case ATTRIBUTES:
+                return SphinxPoStrings.getString("MYST_DETAILS_ATTRIBUTES");
+            case MATH:
+                return SphinxPoStrings.getString("MYST_DETAILS_MATH");
             default:
                 return span.text(text);
         }

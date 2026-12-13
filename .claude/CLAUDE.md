@@ -31,6 +31,7 @@ msgid 内の reStructuredText（rST）インラインマークアップを保護
 - プラグイン初期化クラス: `tokyo.northside.omegat.filters.sphinxpo.SphinxPoFilterPlugin`
   （`loadPlugins()` / `unloadPlugins()` を持ち、`Core.registerFilterClass(SphinxPoFilter.class)` を呼ぶ。
   初期化クラスの import は `Core` 程度に絞り、バージョン不適合時は `Core.pluginLoadingError` を出す）
+- 共通部品: `tokyo.northside.omegat.filters.sphinxpo.markup` パッケージ（`InlineMarkupProtector`、`MarkupSpan`、`RoleSet`、記法の判定 `MarkupSyntax`。OmegaT に依存しない）
 - rST 部品: `tokyo.northside.omegat.filters.sphinxpo.rst` パッケージ（OmegaT に依存しない）
 - MyST 部品: `tokyo.northside.omegat.filters.sphinxpo.myst` パッケージ（OmegaT に依存しない）
 - チェックの判定ロジック: `tokyo.northside.omegat.filters.sphinxpo.check` パッケージ（OmegaT に依存しない）
