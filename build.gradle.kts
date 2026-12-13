@@ -12,7 +12,7 @@ version = "0.0.1"
 
 omegat {
     version = "6.1.1"
-    pluginClass = "org.omegat.filters2.text.dokuwiki.DokuWikiFilter"
+    pluginClass = "tokyo.northside.omegat.filters.sphinxpo.SphinxPoFilterPlugin"
 }
 
 configurations {
