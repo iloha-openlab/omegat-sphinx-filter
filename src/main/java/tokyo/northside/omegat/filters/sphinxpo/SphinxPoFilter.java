@@ -105,6 +105,16 @@ public class SphinxPoFilter extends AbstractFilter {
     public static final String OPTION_RST_DEFAULT_ROLE = "rstDefaultRole";
     public static final String RST_DEFAULT_ROLE_PROTECT = "protect";
     public static final String RST_DEFAULT_ROLE_TRANSLATE = "translate";
+    /** Option: escaped whitespace where markup touches CJK text in a translation. */
+    public static final String OPTION_RST_CJK_BOUNDARY = "rstCjkBoundary";
+    /** {@link #OPTION_RST_CJK_BOUNDARY}: nothing (default). */
+    public static final String RST_CJK_BOUNDARY_OFF = "off";
+    /** {@link #OPTION_RST_CJK_BOUNDARY}: log a warning, write the translation as it is. */
+    public static final String RST_CJK_BOUNDARY_WARN = "warn";
+    /** {@link #OPTION_RST_CJK_BOUNDARY}: insert {@code "\ "} when writing. */
+    public static final String RST_CJK_BOUNDARY_FIX = "fix";
+    /** Length of the start of the msgid in a warning. */
+    private static final int WARNING_MSGID_LENGTH = 60;
 
     private static final String BR = System.lineSeparator();
 
@@ -314,6 +324,8 @@ public class SphinxPoFilter extends AbstractFilter {
 
     /** reStructuredText inline markup handling; null when {@code inlineMarkup=none}. */
     private RstMarkupAdapter rstMarkup;
+    private String rstCjkBoundary = RST_CJK_BOUNDARY_OFF;
+    private String fileName = "";
 
     protected static final Pattern COMMENT_FUZZY = Pattern.compile("#, fuzzy");
     protected static final Pattern COMMENT_FUZZY_OTHER = Pattern.compile("#,.* fuzzy.*");
@@ -399,6 +411,8 @@ public class SphinxPoFilter extends AbstractFilter {
         formatMonolingual = "true".equalsIgnoreCase(formatMonolingualStr);
 
         rstMarkup = RstMarkupAdapter.fromOptions(processOptions);
+        rstCjkBoundary = rstCjkBoundaryOption(processOptions);
+        fileName = inFile.getName();
 
         inEncodingLastParsedFile = fc.getInEncoding();
         try (BufferedReader reader = createReader(inFile, inEncodingLastParsedFile);
@@ -791,6 +805,41 @@ public class SphinxPoFilter extends AbstractFilter {
     }
 
     /**
+     * Applies option {@code rstCjkBoundary} to a translation with its markup put back. Only translations are
+     * changed: without translation the msgid is written as the author wrote it.
+     *
+     * @param msgid the source, for the warning
+     * @return the translation to write, null when there is none
+     */
+    private String cjkBoundary(String msgid, RstMarkupAdapter.Restored restored) {
+        if (rstMarkup == null || restored.getText() == null) {
+            return restored.getText();
+        }
+        if (RST_CJK_BOUNDARY_FIX.equals(rstCjkBoundary)) {
+            return restored.fixCjkBoundary();
+        }
+        if (RST_CJK_BOUNDARY_WARN.equals(rstCjkBoundary) && restored.needsCjkFix()) {
+            String start = msgid.length() > WARNING_MSGID_LENGTH
+                    ? msgid.substring(0, WARNING_MSGID_LENGTH) + "\u2026" : msgid;
+            java.util.logging.Logger.getLogger(SphinxPoFilter.class.getName()).warning(
+                    SphinxPoStrings.getString("RST_CJK_BOUNDARY_WARNING", fileName, start));
+        }
+        return restored.getText();
+    }
+
+    /** Value of option {@code rstCjkBoundary}; unknown values are {@code off}. */
+    static String rstCjkBoundaryOption(Map<String, String> options) {
+        String value = options.get(OPTION_RST_CJK_BOUNDARY);
+        if (RST_CJK_BOUNDARY_FIX.equalsIgnoreCase(value)) {
+            return RST_CJK_BOUNDARY_FIX;
+        }
+        if (RST_CJK_BOUNDARY_WARN.equalsIgnoreCase(value)) {
+            return RST_CJK_BOUNDARY_WARN;
+        }
+        return RST_CJK_BOUNDARY_OFF;
+    }
+
+    /**
      * Parse PO file header.
      * @param header header block in the file.
      * @param fc filter context to process.
@@ -950,8 +999,8 @@ public class SphinxPoFilter extends AbstractFilter {
             } else {
                 // OmegaT knows the segment with tags; put the markup back into its translation
                 RstMarkupAdapter.Segment segment = rstSegment(entry);
-                translation = segment.restore(
-                        entryTranslateCallback.getTranslation(id, segment.getText(), path + pathSuffix));
+                translation = cjkBoundary(entry, segment.restoreMarkup(
+                        entryTranslateCallback.getTranslation(id, segment.getText(), path + pathSuffix)));
             }
         } else {
             translation = null;

@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import tokyo.northside.omegat.filters.sphinxpo.rst.CjkBoundary;
 import tokyo.northside.omegat.filters.sphinxpo.rst.InlineMarkupProtector;
 import tokyo.northside.omegat.filters.sphinxpo.rst.MarkupSpan;
 import tokyo.northside.omegat.filters.sphinxpo.rst.RstInlineMarkupProtector;
@@ -133,7 +134,11 @@ final class RstMarkupAdapter {
             parts.add(toTagPart(pair.close, pair.closeOriginal));
         }
         tagged.append(text, pos, text.length());
-        return new Segment(tagged.toString(), parts.isEmpty() ? null : parts, pairs, protector);
+        List<String> wholeTexts = new ArrayList<>(whole.size());
+        for (MarkupSpan span : whole) {
+            wholeTexts.add(span.text(text));
+        }
+        return new Segment(tagged.toString(), parts.isEmpty() ? null : parts, pairs, wholeTexts, protector);
     }
 
     /** Tag letter by kind of markup, as OmegaT uses the first letter of an element name. */
@@ -179,13 +184,21 @@ final class RstMarkupAdapter {
         private final List<ProtectedPart> protectedParts;
         private final List<TagPair> pairs;
         private final Map<String, String> originals = new HashMap<>();
+        /** Texts of the markup protected as a whole, longest first, as OmegaT matches them. */
+        private final List<String> wholeTexts;
+
         private final InlineMarkupProtector protector;
 
         private Segment(
-                String text, List<ProtectedPart> protectedParts, List<TagPair> pairs, InlineMarkupProtector protector) {
+                String text,
+                List<ProtectedPart> protectedParts,
+                List<TagPair> pairs,
+                List<String> wholeTexts,
+                InlineMarkupProtector protector) {
             this.text = text;
             this.protectedParts = protectedParts;
             this.pairs = pairs;
+            this.wholeTexts = wholeTexts;
             this.protector = protector;
             for (TagPair pair : pairs) {
                 originals.put(pair.open, pair.openOriginal);
@@ -195,7 +208,7 @@ final class RstMarkupAdapter {
 
         /** A segment without markup: the text as it is, no protected parts. */
         static Segment plain(String text) {
-            return new Segment(text, null, Collections.emptyList(), null);
+            return new Segment(text, null, Collections.emptyList(), Collections.emptyList(), null);
         }
 
         /** The text for OmegaT, with tags. */
@@ -218,17 +231,75 @@ final class RstMarkupAdapter {
          * @param translation the translation with tags, may be null
          */
         String restore(String translation) {
-            if (translation == null || originals.isEmpty()) {
-                return translation;
+            return restoreMarkup(translation).getText();
+        }
+
+        /**
+         * Puts the markup back into a translation, as {@link #restore(String)}, and tells where the markup is in
+         * the result: a tag of this segment marks the start or the end of markup, and so does the text of a part
+         * protected as a whole.
+         *
+         * @param translation the translation with tags, may be null
+         */
+        Restored restoreMarkup(String translation) {
+            if (translation == null) {
+                return new Restored(null, new int[0], new int[0]);
             }
-            Matcher m = TAG.matcher(translation);
-            StringBuffer sb = new StringBuffer();
-            while (m.find()) {
-                String original = originals.get(m.group());
-                m.appendReplacement(sb, Matcher.quoteReplacement(original != null ? original : m.group()));
+            StringBuilder sb = new StringBuilder(translation.length());
+            List<int[]> claimed = new ArrayList<>();
+            List<Integer> starts = new ArrayList<>();
+            List<Integer> ends = new ArrayList<>();
+            if (!originals.isEmpty()) {
+                Matcher m = TAG.matcher(translation);
+                int pos = 0;
+                while (m.find()) {
+                    String tag = m.group();
+                    String original = originals.get(tag);
+                    if (original == null) {
+                        continue;
+                    }
+                    sb.append(translation, pos, m.start());
+                    int begin = sb.length();
+                    sb.append(original);
+                    claimed.add(new int[] {begin, sb.length()});
+                    if (tag.charAt(1) == '/') {
+                        ends.add(sb.length());
+                    } else {
+                        starts.add(begin);
+                    }
+                    pos = m.end();
+                }
+                sb.append(translation, pos, translation.length());
+            } else {
+                sb.append(translation);
             }
-            m.appendTail(sb);
-            return sb.toString();
+            String result = sb.toString();
+            // OmegaT matches protected parts by text, longest first; claim them in the same way
+            for (String whole : wholeTexts) {
+                for (int at = result.indexOf(whole); at >= 0; at = result.indexOf(whole, at + 1)) {
+                    int end = at + whole.length();
+                    if (overlaps(claimed, at, end)) {
+                        continue;
+                    }
+                    claimed.add(new int[] {at, end});
+                    starts.add(at);
+                    ends.add(end);
+                }
+            }
+            return new Restored(result, toArray(starts), toArray(ends));
+        }
+
+        private static boolean overlaps(List<int[]> ranges, int start, int end) {
+            for (int[] r : ranges) {
+                if (start < r[1] && r[0] < end) {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private static int[] toArray(List<Integer> list) {
+            return list.stream().mapToInt(Integer::intValue).toArray();
         }
 
         /**
@@ -278,6 +349,34 @@ final class RstMarkupAdapter {
                 .get(0);
         part.setDetailsFromSourceFile(details);
         return part;
+    }
+
+    /** A translation with its markup put back, and where the markup is. */
+    static final class Restored {
+        private final String text;
+        private final int[] starts;
+        private final int[] ends;
+
+        Restored(String text, int[] starts, int[] ends) {
+            this.text = text;
+            this.starts = starts;
+            this.ends = ends;
+        }
+
+        /** The translation with markup, or null when there is no translation. */
+        String getText() {
+            return text;
+        }
+
+        /** Whether markup touches CJK text without {@code "\ "}; see {@link CjkBoundary}. */
+        boolean needsCjkFix() {
+            return text != null && CjkBoundary.needsFix(text, starts, ends);
+        }
+
+        /** The translation with {@code "\ "} where markup touches CJK text; see {@link CjkBoundary}. */
+        String fixCjkBoundary() {
+            return text == null ? null : CjkBoundary.fix(text, starts, ends);
+        }
     }
 
     /**

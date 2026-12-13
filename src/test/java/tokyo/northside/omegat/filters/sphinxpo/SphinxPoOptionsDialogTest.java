@@ -64,12 +64,14 @@ public class SphinxPoOptionsDialogTest {
                     RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
                     find(d, JTextField.class, null).getText());
             assertEquals(0, find(d, JComboBox.class, null).getSelectedIndex());
+            assertEquals(0, labelled(d, CJK_LABEL).getSelectedIndex());
         });
         assertEquals(SphinxPoFilter.INLINE_MARKUP_RST, result.get(SphinxPoFilter.OPTION_INLINE_MARKUP));
         assertEquals(
                 RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
                 result.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES));
         assertEquals(SphinxPoFilter.RST_DEFAULT_ROLE_PROTECT, result.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE));
+        assertEquals(SphinxPoFilter.RST_CJK_BOUNDARY_OFF, result.get(SphinxPoFilter.OPTION_RST_CJK_BOUNDARY));
         // the options of the built-in filter are still saved
         assertEquals("false", result.get(SphinxPoFilter.OPTION_FORMAT_MONOLINGUAL));
     }
@@ -80,6 +82,7 @@ public class SphinxPoOptionsDialogTest {
         options.put(SphinxPoFilter.OPTION_INLINE_MARKUP, SphinxPoFilter.INLINE_MARKUP_NONE);
         options.put(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES, "ref,doc");
         options.put(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE, SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE);
+        options.put(SphinxPoFilter.OPTION_RST_CJK_BOUNDARY, SphinxPoFilter.RST_CJK_BOUNDARY_WARN);
         Map<String, String> result = runDialog(options, d -> {
             JCheckBox markup = find(d, JCheckBox.class, "Protect reStructuredText inline markup");
             JTextField roles = find(d, JTextField.class, null);
@@ -88,15 +91,21 @@ public class SphinxPoOptionsDialogTest {
             assertFalse("disabled while markup handling is off", roles.isEnabled());
             assertEquals("ref,doc", roles.getText());
             assertEquals(1, defaultRole.getSelectedIndex());
+            JComboBox<?> cjk = labelled(d, CJK_LABEL);
+            assertEquals(1, cjk.getSelectedIndex());
+            assertFalse(cjk.isEnabled());
 
             markup.doClick();
             assertTrue(roles.isEnabled());
             roles.setText(" guilabel, py:* ");
             defaultRole.setSelectedIndex(0);
+            assertTrue(cjk.isEnabled());
+            cjk.setSelectedIndex(2);
         });
         assertEquals(SphinxPoFilter.INLINE_MARKUP_RST, result.get(SphinxPoFilter.OPTION_INLINE_MARKUP));
         assertEquals("guilabel, py:*", result.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES));
         assertEquals(SphinxPoFilter.RST_DEFAULT_ROLE_PROTECT, result.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE));
+        assertEquals(SphinxPoFilter.RST_CJK_BOUNDARY_FIX, result.get(SphinxPoFilter.OPTION_RST_CJK_BOUNDARY));
     }
 
     @Test
@@ -157,6 +166,25 @@ public class SphinxPoOptionsDialogTest {
             }
         }
         throw new AssertionError("not found: " + type.getSimpleName() + " " + text);
+    }
+
+    private static final String CJK_LABEL = "Markup touching CJK text in translations:";
+
+    /** The combo box of the label with the given text. */
+    private static JComboBox<?> labelled(Container root, String text) {
+        for (Component c : root.getComponents()) {
+            if (c instanceof javax.swing.JLabel && text.equals(((javax.swing.JLabel) c).getText())) {
+                return (JComboBox<?>) ((javax.swing.JLabel) c).getLabelFor();
+            }
+            if (c instanceof Container) {
+                try {
+                    return labelled((Container) c, text);
+                } catch (AssertionError e) {
+                    // not in this container
+                }
+            }
+        }
+        throw new AssertionError("no label: " + text);
     }
 
     private static <T extends Component> T findOrNull(Container root, Class<T> type, String text) {

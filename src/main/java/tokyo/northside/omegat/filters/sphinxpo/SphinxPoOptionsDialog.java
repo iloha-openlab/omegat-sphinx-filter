@@ -283,6 +283,12 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
     private javax.swing.JButton rstRolesResetButton;
     private javax.swing.JLabel rstDefaultRoleLabel;
     private javax.swing.JComboBox<String> rstDefaultRoleCB;
+    private javax.swing.JLabel rstCjkBoundaryLabel;
+    private javax.swing.JComboBox<String> rstCjkBoundaryCB;
+    /** Option values in the order of {@link #rstCjkBoundaryCB}. */
+    private static final String[] RST_CJK_BOUNDARY_VALUES = {
+        SphinxPoFilter.RST_CJK_BOUNDARY_OFF, SphinxPoFilter.RST_CJK_BOUNDARY_WARN, SphinxPoFilter.RST_CJK_BOUNDARY_FIX
+    };
 
     private void initRstComponents() {
         javax.swing.JPanel rstPanel = new javax.swing.JPanel(new java.awt.GridBagLayout());
@@ -311,6 +317,17 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
             SphinxPoStrings.getString("RST_DEFAULT_ROLE_TRANSLATE")
         });
         rstDefaultRoleLabel.setLabelFor(rstDefaultRoleCB);
+
+        rstCjkBoundaryLabel = new javax.swing.JLabel(SphinxPoStrings.getString("RST_CJK_BOUNDARY"));
+        rstCjkBoundaryCB = new javax.swing.JComboBox<>(new String[] {
+            SphinxPoStrings.getString("RST_CJK_BOUNDARY_OFF"),
+            SphinxPoStrings.getString("RST_CJK_BOUNDARY_WARN"),
+            SphinxPoStrings.getString("RST_CJK_BOUNDARY_FIX")
+        });
+        String cjkTooltip = SphinxPoStrings.getString("RST_CJK_BOUNDARY_TOOLTIP");
+        rstCjkBoundaryLabel.setToolTipText(cjkTooltip);
+        rstCjkBoundaryCB.setToolTipText(cjkTooltip);
+        rstCjkBoundaryLabel.setLabelFor(rstCjkBoundaryCB);
 
         java.awt.Insets insets = new java.awt.Insets(3, 3, 3, 3);
         java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
@@ -347,6 +364,15 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
 
         c = new java.awt.GridBagConstraints();
         c.insets = insets;
+        c.anchor = java.awt.GridBagConstraints.WEST;
+        c.gridx = 0;
+        c.gridy = 3;
+        rstPanel.add(rstCjkBoundaryLabel, c);
+        c.gridx = 1;
+        rstPanel.add(rstCjkBoundaryCB, c);
+
+        c = new java.awt.GridBagConstraints();
+        c.insets = insets;
         c.gridx = 0;
         c.gridy = 5;
         c.gridwidth = 3;
@@ -362,6 +388,8 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         rstRolesTF.setText(roles == null ? RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST : roles);
         rstDefaultRoleCB.setSelectedIndex(SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE.equalsIgnoreCase(
                 options.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE)) ? 1 : 0);
+        rstCjkBoundaryCB.setSelectedIndex(java.util.Arrays.asList(RST_CJK_BOUNDARY_VALUES)
+                .indexOf(SphinxPoFilter.rstCjkBoundaryOption(options)));
         updateRstEnabled();
     }
 
@@ -371,6 +399,7 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         options.put(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES, rstRolesTF.getText().trim());
         options.put(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE, rstDefaultRoleCB.getSelectedIndex() == 1
                 ? SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE : SphinxPoFilter.RST_DEFAULT_ROLE_PROTECT);
+        options.put(SphinxPoFilter.OPTION_RST_CJK_BOUNDARY, RST_CJK_BOUNDARY_VALUES[rstCjkBoundaryCB.getSelectedIndex()]);
     }
 
     private void updateRstEnabled() {
@@ -380,5 +409,7 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         rstRolesResetButton.setEnabled(enabled);
         rstDefaultRoleLabel.setEnabled(enabled);
         rstDefaultRoleCB.setEnabled(enabled);
+        rstCjkBoundaryLabel.setEnabled(enabled);
+        rstCjkBoundaryCB.setEnabled(enabled);
     }
 }
