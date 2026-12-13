@@ -50,8 +50,8 @@ import static org.junit.Assert.assertTrue;
 
 /**
  * Runs OmegaT's built-in {@link PoFilter} and {@link SphinxPoFilter} side by side on every PO file of the test data,
- * with several option sets, UI locales and target languages, and checks that both extract the same entries and write
- * the same bytes.
+ * with several option sets, UI locales and target languages, and checks that both extract the same entries with
+ * {@code inlineMarkup=none}, and write the same bytes with or without inline markup handling.
  */
 public class SphinxPoFilterCompatibilityTest extends TestFilterBase {
 
@@ -93,9 +93,12 @@ public class SphinxPoFilterCompatibilityTest extends TestFilterBase {
 
     @Test
     public void testSameBehaviourAsBuiltInPoFilter() throws Exception {
-        File[] files = DATA_DIR.listFiles((dir, name) -> name.endsWith(".po"));
-        assertTrue(files != null && files.length > 0);
-        Arrays.sort(files);
+        File[] found = DATA_DIR.listFiles((dir, name) -> name.endsWith(".po"));
+        assertTrue(found != null && found.length > 0);
+        Arrays.sort(found);
+        List<File> files = new ArrayList<>(Arrays.asList(found));
+        files.add(new File(DATA_DIR, "sphinx-sample/index-ja.po"));
+        files.add(new File(DATA_DIR, "sphinx-sample/index.pot"));
 
         Locale originalLocale = Locale.getDefault();
         int compared = 0;
@@ -110,20 +113,29 @@ public class SphinxPoFilterCompatibilityTest extends TestFilterBase {
                         for (Map.Entry<String, Map<String, String>> options :
                                 optionSets().entrySet()) {
                             String label = locale + "/" + target + "/" + file.getName() + "/" + options.getKey();
+                            // inlineMarkup=none: the same entries, protected parts included
+                            Map<String, String> none = withInlineMarkup(options.getValue(), "none");
                             assertEquals(
                                     label + " parse",
                                     parse(new PoFilter(), file, options.getValue(), ctx),
-                                    parse(new SphinxPoFilter(), file, options.getValue(), ctx));
+                                    parse(new SphinxPoFilter(), file, none, ctx));
                             for (Map.Entry<String, UnaryOperator<String>> tr :
                                     translators().entrySet()) {
-                                String l = label + "/" + tr.getKey();
                                 Result expected =
                                         translate(new PoFilter(), file, options.getValue(), ctx, tr.getValue());
-                                Result actual =
-                                        translate(new SphinxPoFilter(), file, options.getValue(), ctx, tr.getValue());
-                                assertEquals(l + " exception", expected.error, actual.error);
-                                assertArrayEquals(l + " output", expected.bytes, actual.bytes);
-                                compared++;
+                                // the written file does not depend on inlineMarkup in stage 1
+                                for (String markup : Arrays.asList("none", "rst")) {
+                                    String l = label + "/" + tr.getKey() + "/" + markup;
+                                    Result actual = translate(
+                                            new SphinxPoFilter(),
+                                            file,
+                                            withInlineMarkup(options.getValue(), markup),
+                                            ctx,
+                                            tr.getValue());
+                                    assertEquals(l + " exception", expected.error, actual.error);
+                                    assertArrayEquals(l + " output", expected.bytes, actual.bytes);
+                                    compared++;
+                                }
                             }
                         }
                     }
@@ -134,6 +146,12 @@ public class SphinxPoFilterCompatibilityTest extends TestFilterBase {
             OStrings.loadBundle(originalLocale);
         }
         assertTrue(compared > 0);
+    }
+
+    private static Map<String, String> withInlineMarkup(Map<String, String> options, String value) {
+        Map<String, String> result = new LinkedHashMap<>(options);
+        result.put(SphinxPoFilter.OPTION_INLINE_MARKUP, value);
+        return result;
     }
 
     private static List<String> parse(

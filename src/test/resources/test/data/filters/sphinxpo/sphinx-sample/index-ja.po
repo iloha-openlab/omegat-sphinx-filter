@@ -1,0 +1,85 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C)
+# This file is distributed under the same license as the Sphinx PO filter sample package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, 2026.
+#
+msgid ""
+msgstr ""
+"Project-Id-Version: Sphinx PO filter sample \n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-13 15:01+0900\n"
+"PO-Revision-Date: 2026-12-13 15:01+0900\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language: ja\n"
+"Language-Team: ja <LL@li.org>\n"
+"Plural-Forms: nplurals=1; plural=0;\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Generated-By: Babel 2.19.0\n"
+
+#: ../../source/index.rst:4
+msgid "Getting started"
+msgstr ""
+
+#: ../../source/index.rst:6
+msgid "Open the :guilabel:`Settings` dialog with :menuselection:`Edit --> Preferences` and press :kbd:`Ctrl+S` to save."
+msgstr ""
+
+#: ../../source/index.rst:9
+msgid "The ``layer.name()`` method returns the name, and `default role` text is interpreted."
+msgstr ""
+
+#: ../../source/index.rst:12
+msgid "See :ref:`getting_started` and :ref:`the first steps <first_steps>` for details. Read :doc:`the manual </index>` or :doc:`index`."
+msgstr ""
+
+#: ../../source/index.rst:15
+msgid "Use the :file:`config.ini` file and the :envvar:`APP_HOME` variable. The function :py:func:`os.path.join` and :class:`Layer` are documented elsewhere."
+msgstr ""
+
+#: ../../source/index.rst:18
+msgid "Visit `the project site <https://example.org>`_ or `another page <https://example.org/other>`__ for more information."
+msgstr ""
+
+#: ../../source/index.rst:21
+msgid "|app| shows |logo| on the start screen."
+msgstr ""
+
+#: ../../source/index.rst:23
+msgid "This is a footnote [#note]_ and a numbered one [1]_ and a citation [CIT2002]_."
+msgstr ""
+
+#: ../../source/index.rst:25
+msgid "**Bold text** and *emphasized text* are translated, but 2*3*4 is plain text."
+msgstr ""
+
+#: ../../source/index.rst:27
+msgid "An escaped \\`backquote\\` and \\*asterisk\\* are not markup."
+msgstr ""
+
+#: ../../source/index.rst:29
+#, python-format
+msgid "A placeholder %s and %d inside ``printf(\"%s\")`` stays protected."
+msgstr ""
+
+#: ../../source/index.rst:34
+msgid "First steps"
+msgstr ""
+
+#: ../../source/index.rst:36
+msgid "Click :guilabel:`OK`. The value of ``x`` is ``x``."
+msgstr ""
+
+#: ../../source/index.rst:38
+msgid "A footnote with ``code``."
+msgstr ""
+
+#: ../../source/index.rst:39
+msgid "Numbered footnote."
+msgstr ""
+
+#: ../../source/index.rst:40
+msgid "A citation."
+msgstr ""
+

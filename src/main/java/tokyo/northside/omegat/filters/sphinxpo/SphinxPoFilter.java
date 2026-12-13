@@ -32,7 +32,9 @@
  Copied for the OmegaT Sphinx PO filter plugin from OmegaT v6.1.1
  (commit 9a3f591191cf450c60d8312650a039c3aae06c67) src/org/omegat/filters2/po/PoFilter.java.
  Changes: package and class names, and localized strings read from
- the plugin's own resource bundle (SphinxPoStrings) instead of OStrings.
+ the plugin's own resource bundle (SphinxPoStrings) instead of OStrings;
+ options for reStructuredText inline markup, protected through
+ RstMarkupAdapter.
 
  **************************************************************************/
 
@@ -92,6 +94,17 @@ public class SphinxPoFilter extends AbstractFilter {
     public static final String OPTION_SKIP_HEADER = "skipHeader";
     public static final String OPTION_AUTO_FILL_IN_PLURAL_STATEMENT = "autoFillInPluralStatement";
     public static final String OPTION_FORMAT_MONOLINGUAL = "monolingualFormat";
+
+    /** Inline markup handling: {@link #INLINE_MARKUP_RST} (default) or {@link #INLINE_MARKUP_NONE}. */
+    public static final String OPTION_INLINE_MARKUP = "inlineMarkup";
+    public static final String INLINE_MARKUP_NONE = "none";
+    public static final String INLINE_MARKUP_RST = "rst";
+    /** Comma separated roles whose content is not translated; {@code *} is a wildcard. */
+    public static final String OPTION_RST_NON_TRANSLATABLE_ROLES = "rstNonTranslatableRoles";
+    /** Interpreted text without role: {@link #RST_DEFAULT_ROLE_PROTECT} (default) or {@link #RST_DEFAULT_ROLE_TRANSLATE}. */
+    public static final String OPTION_RST_DEFAULT_ROLE = "rstDefaultRole";
+    public static final String RST_DEFAULT_ROLE_PROTECT = "protect";
+    public static final String RST_DEFAULT_ROLE_TRANSLATE = "translate";
 
     private static final String BR = System.lineSeparator();
 
@@ -299,6 +312,9 @@ public class SphinxPoFilter extends AbstractFilter {
      */
     private boolean autoFillInPluralStatement = false;
 
+    /** reStructuredText inline markup handling; null when {@code inlineMarkup=none}. */
+    private RstMarkupAdapter rstMarkup;
+
     protected static final Pattern COMMENT_FUZZY = Pattern.compile("#, fuzzy");
     protected static final Pattern COMMENT_FUZZY_OTHER = Pattern.compile("#,.* fuzzy.*");
     protected static final Pattern COMMENT_FUZZY_MSGID = Pattern.compile("#\\|.* msgid.*\"(.*)\"");
@@ -381,6 +397,8 @@ public class SphinxPoFilter extends AbstractFilter {
 
         String formatMonolingualStr = processOptions.get(OPTION_FORMAT_MONOLINGUAL);
         formatMonolingual = "true".equalsIgnoreCase(formatMonolingualStr);
+
+        rstMarkup = RstMarkupAdapter.fromOptions(processOptions);
 
         inEncodingLastParsedFile = fc.getInEncoding();
         try (BufferedReader reader = createReader(inFile, inEncodingLastParsedFile);
@@ -729,12 +747,12 @@ public class SphinxPoFilter extends AbstractFilter {
         if (entryParseCallback != null) {
             if (formatMonolingual) {
                 List<ProtectedPart> protectedParts = TagUtil.applyCustomProtectedParts(translation,
-                        PatternConsts.PRINTF_VARS, null);
+                        PatternConsts.PRINTF_VARS, rstProtectedParts(translation));
                 entryParseCallback.addEntry(source, translation, null, fuzzy, comments, omtPath,
                         this, protectedParts);
             } else {
                 List<ProtectedPart> protectedParts = TagUtil.applyCustomProtectedParts(source,
-                        PatternConsts.PRINTF_VARS, null);
+                        PatternConsts.PRINTF_VARS, rstProtectedParts(source));
                 if (fuzzyTrue) { // We add a reference entry
                     String[] props = { SegmentProperties.COMMENT, comments, SegmentProperties.REFERENCE,
                             "true" };
@@ -751,6 +769,16 @@ public class SphinxPoFilter extends AbstractFilter {
         } else if (entryAlignCallback != null) {
             entryAlignCallback.addTranslation(null, source, translation, fuzzy, omtPath, this);
         }
+    }
+
+    /**
+     * Protected parts of the reStructuredText inline markup of a segment, to be merged with the printf placeholders
+     * by {@code TagUtil.applyCustomProtectedParts}.
+     *
+     * @return the parts, or null when inline markup handling is off or there is none, as the built-in filter passes
+     */
+    private List<ProtectedPart> rstProtectedParts(String text) {
+        return rstMarkup == null ? null : rstMarkup.protectedParts(text);
     }
 
     /**
