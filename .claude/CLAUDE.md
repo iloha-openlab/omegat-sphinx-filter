@@ -5,6 +5,10 @@
 Sphinx（`sphinx-build -b gettext` / sphinx-intl）が生成する PO ファイルを OmegaT で翻訳するときに、
 msgid 内の reStructuredText（rST）インラインマークアップを保護するファイルフィルター・プラグイン。
 
+- 主な利用場面: QGIS-Documentation の日本語翻訳。QGIS は Transifex で翻訳しており、OmegaT は
+  `tx pull` した PO を TM・用語集・機械翻訳で一括下訳し、`tx push` で戻すために使う（最初の利用者はリポジトリの作者）。
+  したがって **書き出した PO が Transifex にそのまま戻せること** と **一括処理でタグやマークアップが壊れないこと** を最優先する。
+- 最初の試行対象は LinkML ドキュメントの日本語訳（rST と MyST が混在）。そのため MyST 由来のエントリーにも対応する。
 - 当面は **サードパーティ・プラグイン**として先行実装する。
 - 将来は OmegaT 本体の PO フィルターのオプション、または本体同梱モジュールとして取り込む提案に使う。
   そのため、rST 解析部分は PO フィルターから独立した部品として作る。
@@ -28,6 +32,9 @@ msgid 内の reStructuredText（rST）インラインマークアップを保護
   （`loadPlugins()` / `unloadPlugins()` を持ち、`Core.registerFilterClass(SphinxPoFilter.class)` を呼ぶ。
   初期化クラスの import は `Core` 程度に絞り、バージョン不適合時は `Core.pluginLoadingError` を出す）
 - rST 部品: `tokyo.northside.omegat.filters.sphinxpo.rst` パッケージ（OmegaT に依存しない）
+- MyST 部品: `tokyo.northside.omegat.filters.sphinxpo.myst` パッケージ（OmegaT に依存しない）
+- チェックの判定ロジック: `tokyo.northside.omegat.filters.sphinxpo.check` パッケージ（OmegaT に依存しない）
+- 問題の確認への入口: `tokyo.northside.omegat.filters.sphinxpo.issues` パッケージ
 - `getFileFormatName()` は内蔵と区別できる名前にする（例: 「PO files (Sphinx / reStructuredText)」）
 - `Plugin-Category: filter`
 
@@ -40,8 +47,10 @@ msgid 内の reStructuredText（rST）インラインマークアップを保護
 | `rules/build.md` | テンプレート由来の設定、依存の版、初期整備 | Gradle 設定、CI、CHANGELOG |
 | `rules/copy-source.md` | OmegaT v6.1.1 からのコピー手順、リソースキー、使ってよい API | フィルター本体・ダイアログ・リソース |
 | `rules/rst-protector.md` | rST 解析部品の設計と対象マークアップ | `rst` パッケージ |
-| `rules/filter-integration.md` | OmegaT への渡し方とオプション | フィルター本体・ダイアログ |
+| `rules/myst.md` | MyST 解析部品の設計と対象記法 | `myst` パッケージ |
+| `rules/filter-integration.md` | 記法の判定、OmegaT への渡し方、オプション | フィルター本体・ダイアログ |
 | `rules/cjk-boundary.md` | CJK 境界の `\ ` 補正 | `rst` パッケージ・フィルター本体 |
+| `rules/issue-checks.md` | 問題の確認（Issues）への独自チェック | `check`・`issues` パッケージ |
 | `rules/testing.md` | テスト方針、testFixtures、テストデータ | `src/test`、`src/testFixtures` |
 
 ## ビルド
