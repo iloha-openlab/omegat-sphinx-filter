@@ -59,7 +59,8 @@ import static org.junit.Assert.assertTrue;
  * MyST handling of {@link SphinxPoFilter} and the choice of the markup per entry ({@code inlineMarkup=auto}).
  *
  * <p>The PO is written by the test. Its messages follow the LinkML documentation (https://linkml.io/linkml/), which
- * mixes reStructuredText and MyST; the references are in the forms Sphinx writes for them.
+ * mixes reStructuredText and MyST (sources: docs/ of https://github.com/linkml/linkml); the references are in the
+ * forms Sphinx writes for them.
  */
 public class SphinxPoFilterMystTest extends TestFilterBase {
 

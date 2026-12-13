@@ -35,7 +35,8 @@ import static org.junit.Assert.assertEquals;
  * <p>"CM n.n" in the comments refers to a section of the CommonMark specification 0.31.2 (https://spec.commonmark.org/0.31.2/),
  * which markdown-it, the parser of myst-parser, follows. MyST syntax refers to
  * https://myst-parser.readthedocs.io/en/latest/syntax/roles-and-directives.html and the extension pages.
- * Many examples come from the LinkML documentation (https://linkml.io/linkml/), the first target of the MyST support.
+ * Many examples come from the LinkML documentation (https://linkml.io/linkml/, sources in docs/ of
+ * https://github.com/linkml/linkml), the first target of the MyST support.
  */
 public class MystInlineMarkupProtectorTest {
 
@@ -207,6 +208,12 @@ public class MystInlineMarkupProtectorTest {
     public void testHtml() {
         assertSpans("<a href=\"#arrays\">Arrays</a>", "T:HTML(a):<a href=\"#arrays\">[Arrays]</a>");
         assertSpans("<a id=\"jsonldgen\"></a>", "P:HTML(a):<a id=\"jsonldgen\"></a>");
+        // LinkML docs/schemas/uris-and-mappings.md: an element without text is protected as a whole
+        assertSpans(
+                "deck: <iframe src=\"https://docs.google.com/x/embed?start=false\" width=\"960\""
+                        + " allowfullscreen=\"true\"></iframe>",
+                "P:HTML(iframe):<iframe src=\"https://docs.google.com/x/embed?start=false\" width=\"960\""
+                        + " allowfullscreen=\"true\"></iframe>");
         assertSpans("a <br> b<br/>", "P:HTML(br):<br>", "P:HTML(br):<br/>");
         assertSpans("x <!-- note --> y", "P:HTML:<!-- note -->");
         assertSpans("<b>bold <i>it</i></b>", "T:HTML(b):<b>[bold <i>it</i>]</b>", "T:HTML(i):<i>[it]</i>");

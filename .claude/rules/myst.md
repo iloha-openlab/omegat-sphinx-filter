@@ -7,8 +7,9 @@ paths:
 # MyST（Markdown）解析部品（段階 6 で実装）
 
 Sphinx プロジェクトには rST と MyST（myst-parser / myst-nb）の原稿が混在することがある。
-最初の試行対象の LinkML ドキュメントは rST 62 ファイル、MyST 88 ファイル。MyST 拡張は `attrs_inline`・`attrs_block`・
-`fieldlist`・`colon_fence`（`myst_nb` と `dollarmath` は使っていない。2026-12-13 に conf.py で確認）。
+最初の試行対象の LinkML ドキュメントは rST 62 ファイル、MyST 88 ファイルで、`myst_nb` を使っている。MyST 拡張は
+`attrs_inline`・`attrs_block`・`fieldlist`・`colon_fence`（`dollarmath` は使っていない。2026-12-13 に conf.py で確認）。
+テストケースは LinkML の原稿（https://github.com/linkml/linkml の `docs/`）で使われている記法から作る。原稿そのものはリポジトリに置かない。
 MyST の原稿から生成された PO の msgid には Markdown の記法が入る。
 
 ## 構成
