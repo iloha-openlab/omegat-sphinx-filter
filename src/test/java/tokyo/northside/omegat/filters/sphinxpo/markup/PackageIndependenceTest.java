@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package tokyo.northside.omegat.filters.sphinxpo.rst;
+package tokyo.northside.omegat.filters.sphinxpo.markup;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -32,24 +32,29 @@ import org.junit.Test;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 
-/** The rst package must not depend on OmegaT, so that it can be moved into OmegaT as it is. */
-public class RstPackageIndependenceTest {
+/**
+ * The markup packages must not depend on OmegaT nor on the filter, so that they can be moved into OmegaT as they
+ * are.
+ */
+public class PackageIndependenceTest {
 
-    private static final Path RST_SOURCES = Paths.get("src/main/java/tokyo/northside/omegat/filters/sphinxpo/rst");
+    private static final Path SOURCES = Paths.get("src/main/java/tokyo/northside/omegat/filters/sphinxpo");
 
     @Test
     public void testNoOmegaTImports() throws IOException {
-        List<Path> sources;
-        try (Stream<Path> files = Files.list(RST_SOURCES)) {
-            sources = files.filter(p -> p.toString().endsWith(".java")).collect(Collectors.toList());
-        }
-        assertFalse(sources.isEmpty());
-        for (Path source : sources) {
-            String code = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
-            assertTrue(source + " refers to OmegaT", !code.contains("org.omegat"));
-            assertTrue(
-                    source + " refers to the filter package",
-                    !code.matches("(?s).*import\\s+tokyo\\.northside\\.omegat\\.filters\\.sphinxpo\\.[A-Z].*"));
+        for (String pkg : new String[] {"markup", "rst", "myst"}) {
+            List<Path> sources;
+            try (Stream<Path> files = Files.list(SOURCES.resolve(pkg))) {
+                sources = files.filter(p -> p.toString().endsWith(".java")).collect(Collectors.toList());
+            }
+            assertFalse(pkg, sources.isEmpty());
+            for (Path source : sources) {
+                String code = new String(Files.readAllBytes(source), StandardCharsets.UTF_8);
+                assertTrue(source + " refers to OmegaT", !code.contains("org.omegat"));
+                assertTrue(
+                        source + " refers to the filter package",
+                        !code.matches("(?s).*import\\s+tokyo\\.northside\\.omegat\\.filters\\.sphinxpo\\.[A-Z].*"));
+            }
         }
     }
 }

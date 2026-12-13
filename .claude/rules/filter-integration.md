@@ -25,12 +25,21 @@ paths:
 - 対になったタグとして検証されるようにする。訳文でタグの順序が入れ替わっても正しく戻すこと。
 - 第1段階の `ProtectedPart` と同じ箇所を二重に処理しない。
 
+## エントリーごとの記法の判定（段階 6 で実装）
+
+Sphinx が生成する PO の参照コメント（`#: ../../docs/foo.rst:12`）の拡張子で、エントリーごとに使う解析部品を選ぶ。
+
+- `.rst` → `RstInlineMarkupProtector`
+- `.md` / `.ipynb` → `MystInlineMarkupProtector`
+- 参照コメントがない、複数の拡張子が混ざる、判定できない → 保護しない（安全側）。件数をログに出す。
+- 判定処理は OmegaT 非依存の部品にして単体テストを書く。
+
 ## オプション（`changeOptions()` / ダイアログ）
 
 | キー | 値 | 既定 |
 |---|---|---|
-| `inlineMarkup` | `none` / `rst` | `rst` |
-| `rstNonTranslatableRoles` | カンマ区切り（`*` はワイルドカード） | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math,class,func,meth,attr,mod,data,const,exc,obj,samp,command,code,*:*` |
+| `inlineMarkup` | `none` / `rst` / `myst` / `auto`（未知の値は `auto`） | `auto`（段階 5 までは `rst`） |
+| `rstNonTranslatableRoles`（MyST のロールにも適用） | カンマ区切り | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math` |
 | `rstDefaultRole` | `protect` / `translate` | `protect` |
 | `rstCjkBoundary` | `off` / `warn` / `fix` | `off` |
 

@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package tokyo.northside.omegat.filters.sphinxpo.rst;
+package tokyo.northside.omegat.filters.sphinxpo.markup;
 
 import java.util.List;
 
@@ -32,7 +32,10 @@ public interface InlineMarkupProtector {
      * Finds the inline markup in a text.
      *
      * @param text the text, for example an unescaped msgid of a PO file
-     * @return the spans found, in order of position and without overlaps; empty when there is none
+     * @return the spans found, ordered by start and, for the same start, outer span first; empty when there is
+     *     none. Spans do not overlap partially: a span is either apart from another or lies within its content
+     *     ({@code [contentStart, contentEnd)}), as code inside the text of a link. Only spans with translatable
+     *     content contain other spans.
      */
     List<MarkupSpan> find(String text);
 }

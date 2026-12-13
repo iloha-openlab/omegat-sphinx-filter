@@ -46,7 +46,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
-/** reStructuredText handling of {@link SphinxPoFilter}, stage 1: markup protected as a whole. */
+/** reStructuredText handling of {@link SphinxPoFilter}, stage 1: markup protected as a whole. See also {@link SphinxPoFilterRstTagTest}. */
 public class SphinxPoFilterRstTest extends TestFilterBase {
 
     private static final File SAMPLE =
@@ -65,8 +65,12 @@ public class SphinxPoFilterRstTest extends TestFilterBase {
             this.parts = parts == null ? Collections.emptyList() : parts;
         }
 
+        /** Texts of the protected parts, without the tags of markup with translatable content (stage 2). */
         List<String> texts() {
-            return parts.stream().map(ProtectedPart::getTextInSourceSegment).collect(Collectors.toList());
+            return parts.stream()
+                    .map(ProtectedPart::getTextInSourceSegment)
+                    .filter(t -> !t.matches("</?[a-z][0-9]+>"))
+                    .collect(Collectors.toList());
         }
     }
 
@@ -142,7 +146,7 @@ public class SphinxPoFilterRstTest extends TestFilterBase {
                 Arrays.asList("[CIT2002]_", "[#note]_", "[1]_"),
                 startingWith(e, "This is a footnote").texts());
         // strong, emphasis and escaped markup are not protected
-        assertEquals(Collections.emptyList(), startingWith(e, "**Bold").texts());
+        assertEquals(Collections.emptyList(), startingWith(e, "<b0>Bold").texts());
         assertEquals(Collections.emptyList(), startingWith(e, "An escaped").texts());
         // the same literal twice is one protected part
         assertEquals(Arrays.asList("``x``"), startingWith(e, "Click").texts());

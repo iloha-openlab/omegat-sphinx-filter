@@ -33,8 +33,9 @@
  (commit 9a3f591191cf450c60d8312650a039c3aae06c67) src/org/omegat/filters2/po/PoFilter.java.
  Changes: package and class names, and localized strings read from
  the plugin's own resource bundle (SphinxPoStrings) instead of OStrings;
- options for reStructuredText inline markup, protected through
- RstMarkupAdapter.
+ options for reStructuredText and MyST inline markup, chosen per entry by
+ its reference comments and converted to protected parts and tags, and
+ back, through MarkupAdapter.
 
  **************************************************************************/
 
@@ -68,6 +69,8 @@ import org.omegat.util.PatternConsts;
 import org.omegat.util.StringUtil;
 import org.omegat.util.TagUtil;
 
+import tokyo.northside.omegat.filters.sphinxpo.markup.MarkupSyntax;
+
 /**
  * Filter to support po files (in various encodings).
  * <p>
@@ -95,16 +98,38 @@ public class SphinxPoFilter extends AbstractFilter {
     public static final String OPTION_AUTO_FILL_IN_PLURAL_STATEMENT = "autoFillInPluralStatement";
     public static final String OPTION_FORMAT_MONOLINGUAL = "monolingualFormat";
 
-    /** Inline markup handling: {@link #INLINE_MARKUP_RST} (default) or {@link #INLINE_MARKUP_NONE}. */
+    /**
+     * Inline markup handling: {@link #INLINE_MARKUP_AUTO} (default), {@link #INLINE_MARKUP_RST}, {@link
+     * #INLINE_MARKUP_MYST} or {@link #INLINE_MARKUP_NONE}. Unknown values are {@code auto}.
+     */
     public static final String OPTION_INLINE_MARKUP = "inlineMarkup";
+    /** {@link #OPTION_INLINE_MARKUP}: nothing, as the built-in PO filter. */
     public static final String INLINE_MARKUP_NONE = "none";
+    /** {@link #OPTION_INLINE_MARKUP}: reStructuredText in every entry. */
     public static final String INLINE_MARKUP_RST = "rst";
-    /** Comma separated roles whose content is not translated; {@code *} is a wildcard. */
+    /** {@link #OPTION_INLINE_MARKUP}: MyST (Markdown) in every entry. */
+    public static final String INLINE_MARKUP_MYST = "myst";
+    /**
+     * {@link #OPTION_INLINE_MARKUP}: per entry by the source files in its reference comments, {@code .rst} as
+     * reStructuredText, {@code .md} and {@code .ipynb} as MyST; nothing for other entries.
+     */
+    public static final String INLINE_MARKUP_AUTO = "auto";
+    /** Comma separated roles (of reStructuredText and MyST) whose content is not translated; {@code *} is a wildcard. */
     public static final String OPTION_RST_NON_TRANSLATABLE_ROLES = "rstNonTranslatableRoles";
     /** Interpreted text without role: {@link #RST_DEFAULT_ROLE_PROTECT} (default) or {@link #RST_DEFAULT_ROLE_TRANSLATE}. */
     public static final String OPTION_RST_DEFAULT_ROLE = "rstDefaultRole";
     public static final String RST_DEFAULT_ROLE_PROTECT = "protect";
     public static final String RST_DEFAULT_ROLE_TRANSLATE = "translate";
+    /** Option: escaped whitespace where markup touches CJK text in a translation. */
+    public static final String OPTION_RST_CJK_BOUNDARY = "rstCjkBoundary";
+    /** {@link #OPTION_RST_CJK_BOUNDARY}: nothing (default). */
+    public static final String RST_CJK_BOUNDARY_OFF = "off";
+    /** {@link #OPTION_RST_CJK_BOUNDARY}: log a warning, write the translation as it is. */
+    public static final String RST_CJK_BOUNDARY_WARN = "warn";
+    /** {@link #OPTION_RST_CJK_BOUNDARY}: insert {@code "\ "} when writing. */
+    public static final String RST_CJK_BOUNDARY_FIX = "fix";
+    /** Length of the start of the msgid in a warning. */
+    private static final int WARNING_MSGID_LENGTH = 60;
 
     private static final String BR = System.lineSeparator();
 
@@ -312,8 +337,18 @@ public class SphinxPoFilter extends AbstractFilter {
      */
     private boolean autoFillInPluralStatement = false;
 
-    /** reStructuredText inline markup handling; null when {@code inlineMarkup=none}. */
-    private RstMarkupAdapter rstMarkup;
+    /** Value of option {@code inlineMarkup}. */
+    private String inlineMarkup = INLINE_MARKUP_AUTO;
+    /** reStructuredText inline markup handling; null when {@code inlineMarkup} is {@code none} or {@code myst}. */
+    private MarkupAdapter rstMarkup;
+    /** MyST inline markup handling; null when {@code inlineMarkup} is {@code none} or {@code rst}. */
+    private MarkupAdapter mystMarkup;
+    /** Inline markup handling of the current entry; null for none. */
+    private MarkupAdapter entryMarkup;
+    /** Entries of the current file whose markup could not be determined ({@code inlineMarkup=auto}). */
+    private int undeterminedEntries;
+    private String rstCjkBoundary = RST_CJK_BOUNDARY_OFF;
+    private String fileName = "";
 
     protected static final Pattern COMMENT_FUZZY = Pattern.compile("#, fuzzy");
     protected static final Pattern COMMENT_FUZZY_OTHER = Pattern.compile("#,.* fuzzy.*");
@@ -398,7 +433,7 @@ public class SphinxPoFilter extends AbstractFilter {
         String formatMonolingualStr = processOptions.get(OPTION_FORMAT_MONOLINGUAL);
         formatMonolingual = "true".equalsIgnoreCase(formatMonolingualStr);
 
-        rstMarkup = RstMarkupAdapter.fromOptions(processOptions);
+        fileName = inFile.getName();
 
         inEncodingLastParsedFile = fc.getInEncoding();
         try (BufferedReader reader = createReader(inFile, inEncodingLastParsedFile);
@@ -422,6 +457,7 @@ public class SphinxPoFilter extends AbstractFilter {
 
     private void processPoFile(BufferedReader in, FilterContext fc) throws IOException {
         initializeProcessingState();
+        initializeMarkup(processOptions == null ? Collections.emptyMap() : processOptions);
 
         String s;
         while ((s = in.readLine()) != null) {
@@ -470,6 +506,49 @@ public class SphinxPoFilter extends AbstractFilter {
             eol(s);
         }
         flushTranslation(currentMode, fc);
+        if (undeterminedEntries > 0) {
+            java.util.logging.Logger.getLogger(SphinxPoFilter.class.getName()).info(
+                    SphinxPoStrings.getString("MARKUP_SYNTAX_UNDETERMINED", undeterminedEntries, fileName));
+        }
+    }
+
+    /** Reads the inline markup options. */
+    private void initializeMarkup(Map<String, String> options) {
+        inlineMarkup = inlineMarkupOption(options);
+        boolean rst = INLINE_MARKUP_RST.equals(inlineMarkup) || INLINE_MARKUP_AUTO.equals(inlineMarkup);
+        boolean myst = INLINE_MARKUP_MYST.equals(inlineMarkup) || INLINE_MARKUP_AUTO.equals(inlineMarkup);
+        rstMarkup = rst ? MarkupAdapter.rst(options) : null;
+        mystMarkup = myst ? MarkupAdapter.myst(options) : null;
+        rstCjkBoundary = rstCjkBoundaryOption(options);
+        entryMarkup = null;
+        undeterminedEntries = 0;
+    }
+
+    /** Value of option {@code inlineMarkup}; unknown values are {@code auto}. */
+    static String inlineMarkupOption(Map<String, String> options) {
+        String value = options.get(OPTION_INLINE_MARKUP);
+        for (String known : new String[] {INLINE_MARKUP_NONE, INLINE_MARKUP_RST, INLINE_MARKUP_MYST}) {
+            if (known.equalsIgnoreCase(value)) {
+                return known;
+            }
+        }
+        return INLINE_MARKUP_AUTO;
+    }
+
+    /**
+     * Chooses the inline markup handling of the current entry. With {@code inlineMarkup=auto}, the reference
+     * comments of the entry tell the markup; an entry without clear references is counted and left as it is.
+     */
+    private MarkupAdapter selectMarkup() {
+        if (!INLINE_MARKUP_AUTO.equals(inlineMarkup)) {
+            return rstMarkup != null ? rstMarkup : mystMarkup;
+        }
+        MarkupSyntax syntax = MarkupSyntax.fromReferences(references.toString());
+        if (syntax == null) {
+            undeterminedEntries++;
+            return null;
+        }
+        return syntax == MarkupSyntax.RST ? rstMarkup : mystMarkup;
     }
 
     private void initializeProcessingState() {
@@ -746,39 +825,84 @@ public class SphinxPoFilter extends AbstractFilter {
         String omtPath = path + pathSuffix;
         if (entryParseCallback != null) {
             if (formatMonolingual) {
+                MarkupAdapter.Segment segment = markupSegment(translation);
+                translation = segment.getText();
                 List<ProtectedPart> protectedParts = TagUtil.applyCustomProtectedParts(translation,
-                        PatternConsts.PRINTF_VARS, rstProtectedParts(translation));
+                        PatternConsts.PRINTF_VARS, segment.getProtectedParts());
                 entryParseCallback.addEntry(source, translation, null, fuzzy, comments, omtPath,
                         this, protectedParts);
             } else {
+                MarkupAdapter.Segment segment = markupSegment(source);
+                source = segment.getText();
                 List<ProtectedPart> protectedParts = TagUtil.applyCustomProtectedParts(source,
-                        PatternConsts.PRINTF_VARS, rstProtectedParts(source));
+                        PatternConsts.PRINTF_VARS, segment.getProtectedParts());
                 if (fuzzyTrue) { // We add a reference entry
                     String[] props = { SegmentProperties.COMMENT, comments, SegmentProperties.REFERENCE,
                             "true" };
-                    entryParseCallback.addEntryWithProperties(null, sourceFuzzyTrue.toString(), translation,
-                            false, props, omtPath, this, null);
+                    MarkupAdapter.Segment fuzzySegment = markupSegment(sourceFuzzyTrue.toString());
+                    entryParseCallback.addEntryWithProperties(null, fuzzySegment.getText(),
+                            fuzzySegment.toTags(translation), false, props, omtPath, this, null);
                     fuzzyTrue = false;
                     // Do not load false fuzzy when there is a real one
                     fuzzy = false;
                     translation = null;
                 }
+                translation = segment.toTags(translation);
                 entryParseCallback.addEntry(null, source, translation, fuzzy, comments, omtPath,
                         this, protectedParts);
             }
         } else if (entryAlignCallback != null) {
-            entryAlignCallback.addTranslation(null, source, translation, fuzzy, omtPath, this);
+            MarkupAdapter.Segment segment = markupSegment(source);
+            entryAlignCallback.addTranslation(null, segment.getText(), segment.toTags(translation), fuzzy, omtPath,
+                    this);
         }
     }
 
     /**
-     * Protected parts of the reStructuredText inline markup of a segment, to be merged with the printf placeholders
-     * by {@code TagUtil.applyCustomProtectedParts}.
+     * The inline markup of a segment of the current entry converted for OmegaT: the text with tags, the protected
+     * parts to merge with the printf placeholders, and the conversion of translations.
      *
-     * @return the parts, or null when inline markup handling is off or there is none, as the built-in filter passes
+     * @return the segment; without markup handling ({@code inlineMarkup=none}, or an entry whose markup is not
+     *         known) the text as it is and no protected parts, as the built-in filter passes
      */
-    private List<ProtectedPart> rstProtectedParts(String text) {
-        return rstMarkup == null ? null : rstMarkup.protectedParts(text);
+    private MarkupAdapter.Segment markupSegment(String text) {
+        return entryMarkup == null ? MarkupAdapter.Segment.plain(text) : entryMarkup.segment(text);
+    }
+
+    /**
+     * Applies option {@code rstCjkBoundary} to a translation with its markup put back. Only translations of
+     * reStructuredText entries are changed: without translation the msgid is written as the author wrote it, and
+     * in MyST a {@code "\ "} would show as a backslash.
+     *
+     * @param msgid the source, for the warning
+     * @return the translation to write, null when there is none
+     */
+    private String cjkBoundary(String msgid, MarkupAdapter.Restored restored) {
+        if (entryMarkup == null || entryMarkup.getSyntax() != MarkupSyntax.RST || restored.getText() == null) {
+            return restored.getText();
+        }
+        if (RST_CJK_BOUNDARY_FIX.equals(rstCjkBoundary)) {
+            return restored.fixCjkBoundary();
+        }
+        if (RST_CJK_BOUNDARY_WARN.equals(rstCjkBoundary) && restored.needsCjkFix()) {
+            String start = msgid.length() > WARNING_MSGID_LENGTH
+                    ? msgid.substring(0, WARNING_MSGID_LENGTH) + "\u2026" : msgid;
+            java.util.logging.Logger.getLogger(SphinxPoFilter.class.getName()).warning(
+                    SphinxPoStrings.getString("RST_CJK_BOUNDARY_WARNING", fileName, start));
+        }
+        return restored.getText();
+    }
+
+    /** Value of option {@code rstCjkBoundary}; unknown values are {@code off}. */
+    static String rstCjkBoundaryOption(Map<String, String> options) {
+        String value = options.get(OPTION_RST_CJK_BOUNDARY);
+        if (RST_CJK_BOUNDARY_FIX.equalsIgnoreCase(value)) {
+            return RST_CJK_BOUNDARY_FIX;
+        }
+        if (RST_CJK_BOUNDARY_WARN.equalsIgnoreCase(value)) {
+            return RST_CJK_BOUNDARY_WARN;
+        }
+        return RST_CJK_BOUNDARY_OFF;
     }
 
     /**
@@ -838,6 +962,7 @@ public class SphinxPoFilter extends AbstractFilter {
             fuzzy = false;
         } else {
             // source exist
+            entryMarkup = selectMarkup();
             if (sources[1].length() == 0) {
                 // non-plurals
                 if (out != null) {
@@ -936,7 +1061,14 @@ public class SphinxPoFilter extends AbstractFilter {
         if (isHeader && skipHeader) {
             translation = entry;
         } else if (entryTranslateCallback != null) {
-            translation = entryTranslateCallback.getTranslation(id, entry, path + pathSuffix);
+            if (isHeader) {
+                translation = entryTranslateCallback.getTranslation(id, entry, path + pathSuffix);
+            } else {
+                // OmegaT knows the segment with tags; put the markup back into its translation
+                MarkupAdapter.Segment segment = markupSegment(entry);
+                translation = cjkBoundary(entry, segment.restoreMarkup(
+                        entryTranslateCallback.getTranslation(id, segment.getText(), path + pathSuffix)));
+            }
         } else {
             translation = null;
         }
