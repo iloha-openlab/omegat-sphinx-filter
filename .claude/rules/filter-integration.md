@@ -1,0 +1,38 @@
+---
+paths:
+  - "src/main/java/tokyo/northside/omegat/filters/sphinxpo/*.java"
+  - "src/main/java/tokyo/northside/omegat/filters/sphinxpo/*.form"
+  - "src/test/java/tokyo/northside/omegat/filters/sphinxpo/*.java"
+---
+
+# フィルターへの統合
+
+## OmegaT への渡し方
+
+### 第1段階: 丸ごと保護
+
+- 全体を保護する種別だけを `ProtectedPart` で渡す。
+- `ProtectedPart` は位置ではなく **文字列で照合される**（`TagUtil.applyCustomProtectedParts` 参照）。
+  同じ文字列はセグメント内ですべて保護される点に注意。
+- `detailsFromSourceFile` にはロール名などを入れて、ツールチップで分かるようにする。
+- 本体の既存処理 `TagUtil.applyCustomProtectedParts(...)` には、先に作った rST の保護部分リストを渡してマージする（交差を防ぐため）。
+
+### 第2段階: 中身を訳すもの
+
+- `:guilabel:` などの訳すロール、`:ref:`Text <label>``、ハイパーリンク、強調が対象。
+- OmegaT タグ（`<g0>…</g0>` 形式、`PatternConsts.OMEGAT_TAG`）への変換と、`translateFile` 時の逆変換で実装する。
+- タグの省略形と元の文字列との対応は、セグメントごとに一意に戻せるようにする。
+- 対になったタグとして検証されるようにする。訳文でタグの順序が入れ替わっても正しく戻すこと。
+- 第1段階の `ProtectedPart` と同じ箇所を二重に処理しない。
+
+## オプション（`changeOptions()` / ダイアログ）
+
+| キー | 値 | 既定 |
+|---|---|---|
+| `inlineMarkup` | `none` / `rst` | `rst` |
+| `rstNonTranslatableRoles` | カンマ区切り | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math` |
+| `rstDefaultRole` | `protect` / `translate` | `protect` |
+| `rstCjkBoundary` | `off` / `warn` / `fix` | `off` |
+
+- 将来、本体 PoFilter のオプションに移すことを想定し、キー名は本体の既存オプションと衝突しないようにする。
+- `inlineMarkup=none` のときの挙動は本体 PoFilter と完全に同じにする。
