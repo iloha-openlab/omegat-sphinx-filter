@@ -20,7 +20,8 @@ All notable changes to this project will be documented in this file.
   reference links, images, autolinks, footnote references, raw HTML, attributes, strong and emphasis, including
   nested markup such as code in a link.
 - `inlineMarkup` values `myst` and `auto`: `auto` chooses reStructuredText or MyST for each entry by the
-  extension of its reference comments, leaves other entries unprotected and logs their number.
+  extension of its reference comments, treats entries of autodoc and sphinx-click (references without source
+  file) as reStructuredText, leaves other entries unprotected and logs their number.
 
 ### Changed
 - The default of `inlineMarkup` is `auto` (was `rst`); projects that stored `rst` or `none` are not affected.

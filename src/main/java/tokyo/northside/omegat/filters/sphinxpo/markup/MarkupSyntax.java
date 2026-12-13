@@ -40,16 +40,20 @@ public enum MarkupSyntax {
      *
      * <p>Sphinx writes one reference per source location, {@code path:line}, separated by spaces. Each reference is
      * classified by the extension of its path: {@code .rst} is {@link #RST}; {@code .md} and {@code .ipynb} are
-     * {@link #MYST}. The entry has a markup only when it has references and all of them are of the same markup.
+     * {@link #MYST}.
+     *
+     * <p>A reference with no such extension comes from content that a Sphinx extension generates, such as autodoc
+     * docstrings ({@code docstring of mod.func:1}) or sphinx-click ({@code ../../linkml generate owl:1}). Such a
+     * path contains spaces, so the words up to the next {@code :line} are taken as one reference. These extensions
+     * pass reStructuredText to docutils whatever the markup of the page that calls them, so such a reference counts
+     * as {@link #RST}.
      *
      * <p>Not determined, so null:
      *
      * <ul>
      *   <li>no reference;
-     *   <li>references of different markups ({@code a.rst:1 b.md:2});
-     *   <li>a reference of another kind, such as autodoc docstrings ({@code docstring of mod.func:1}) or
-     *       sphinx-click ({@code ../../linkml generate owl:1}). Such a path contains spaces, so the words up to the
-     *       next {@code :line} are taken as one reference, which then has no known extension.
+     *   <li>references of different markups ({@code a.rst:1 b.md:2}), including a MyST file together with generated
+     *       content ({@code b.md:2 docstring of x.y:1}).
      * </ul>
      *
      * @param references the reference comments, without {@code "#: "}, one or more per line; may be null
@@ -60,16 +64,12 @@ public enum MarkupSyntax {
             return null;
         }
         Set<MarkupSyntax> found = EnumSet.noneOf(MarkupSyntax.class);
-        int count = 0;
         for (String path : paths(references)) {
             MarkupSyntax syntax = fromPath(path);
-            if (syntax == null) {
-                return null;
-            }
-            found.add(syntax);
-            count++;
+            // generated content (autodoc, sphinx-click) is reStructuredText
+            found.add(syntax != null ? syntax : RST);
         }
-        return count > 0 && found.size() == 1 ? found.iterator().next() : null;
+        return found.size() == 1 ? found.iterator().next() : null;
     }
 
     /** The paths of the references, without {@code :line}. */

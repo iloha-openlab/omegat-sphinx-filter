@@ -31,7 +31,10 @@ Sphinx が生成する PO の参照コメント（`#: ../../docs/foo.rst:12`）�
 
 - `.rst` → `RstInlineMarkupProtector`
 - `.md` / `.ipynb` → `MystInlineMarkupProtector`
-- 参照コメントがない、複数の拡張子が混ざる、判定できない → 保護しない（安全側）。件数をログに出す。
+- 拡張子のない参照（autodoc の `docstring of mod.func:1`、sphinx-click の `../../linkml generate owl:1` など、
+  拡張機能が生成した内容）→ rST として扱う。これらは呼び出し元のページの記法にかかわらず rST を docutils に渡すため
+  （2026-12-13 に作者が決定。LinkML の cli.po などで大半のエントリーが保護されなかったため）。
+- 参照コメントがない、rST と MyST が混ざる（`.rst` と `.md`、`.md` と拡張子のない参照）→ 保護しない（安全側）。件数をログに出す。
 - 判定処理は OmegaT 非依存の部品にして単体テストを書く。
 
 ## オプション（`changeOptions()` / ダイアログ）

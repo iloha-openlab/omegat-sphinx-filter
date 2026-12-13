@@ -49,15 +49,28 @@ public class MarkupSyntaxTest {
         assertNull("no reference", MarkupSyntax.fromReferences("\n"));
         assertNull("mixed", MarkupSyntax.fromReferences("../../a.rst:1 ../../b.md:2"));
         assertNull("mixed", MarkupSyntax.fromReferences("../../a.rst:1\n../../b.md:2\n"));
-        assertNull("other file", MarkupSyntax.fromReferences("../../conf.py:3"));
-        assertNull("other file", MarkupSyntax.fromReferences("../../a.txt:3"));
-        // autodoc and sphinx-click, as written in the LinkML documentation
-        assertNull(MarkupSyntax.fromReferences(
-                "../../packages/linkml/src/linkml/utils/sqlutils.py:docstring of linkml.utils.sqlutils.SQLStore:1"));
-        assertNull(MarkupSyntax.fromReferences("../../docstring of linkml.utils.sqlutils.SQLStore.use_memory:1"));
-        assertNull(MarkupSyntax.fromReferences("../../linkml generate owl:1"));
-        // one unknown reference makes the entry unknown
-        assertNull(MarkupSyntax.fromReferences("../../a.rst:1 ../../docstring of x.y:1"));
+        assertNull("MyST and generated", MarkupSyntax.fromReferences("../../b.md:2 ../../docstring of x.y:1"));
+    }
+
+    @Test
+    public void testGenerated() {
+        // autodoc and sphinx-click write no source file; they produce reStructuredText
+        assertEquals(
+                MarkupSyntax.RST,
+                MarkupSyntax.fromReferences("../../packages/linkml/src/linkml/utils/sqlutils.py:docstring of"
+                        + " linkml.utils.sqlutils.SQLStore:1"));
+        assertEquals(
+                MarkupSyntax.RST,
+                MarkupSyntax.fromReferences("../../docstring of linkml.utils.sqlutils.SQLStore.use_memory:1"));
+        assertEquals(MarkupSyntax.RST, MarkupSyntax.fromReferences("../../linkml generate owl:1"));
+        assertEquals(MarkupSyntax.RST, MarkupSyntax.fromReferences("../../a.rst:1 ../../docstring of x.y:1"));
+        // sphinx-click, as written in the LinkML documentation (cli.po)
+        assertEquals(
+                MarkupSyntax.RST,
+                MarkupSyntax.fromReferences("(full) ../../linkml cli:1 config csv:1 doc:1 erdiagram:1 excel:1\n"
+                        + "gen-pandera:1 generate golang:1 golr-views:1 graphql:1 graphviz:1 java:1\n"
+                        + "sqlvalidation:1 sssom:1 summary:1 terminusdb:1 yaml:1 yarrrml:1\n"));
+        assertEquals(MarkupSyntax.RST, MarkupSyntax.fromReferences("../../conf.py:3"));
     }
 
     @Test

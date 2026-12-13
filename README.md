@@ -74,9 +74,12 @@ With *Inline markup to protect* set to *By source file* (the default), the filte
 
 - `.rst`: reStructuredText;
 - `.md`, `.ipynb`: MyST;
-- anything else: nothing is protected, as with the built-in PO filter. This includes entries without reference,
-  entries from both `.rst` and `.md` files, and entries of autodoc (`docstring of pkg.func`) and sphinx-click
-  (`../../linkml generate owl:1`). The number of such entries in each file is written to the OmegaT log.
+- no source file: reStructuredText. Extensions such as autodoc (`docstring of pkg.func`) and sphinx-click
+  (`../../linkml generate owl:1`) write the object or command instead of a file, and they produce
+  reStructuredText even when they are called from a MyST page;
+- otherwise nothing is protected, as with the built-in PO filter: entries without reference, and entries from
+  both reStructuredText and MyST (an `.rst` and an `.md` file, or an `.md` file and a docstring). The number of
+  such entries in each file is written to the OmegaT log.
 
 ## Requirements
 
