@@ -26,7 +26,8 @@
  Copied for the OmegaT Sphinx PO filter plugin from OmegaT v6.1.1
  (commit 9a3f591191cf450c60d8312650a039c3aae06c67) src/org/omegat/filters2/po/PoOptionsDialog.java.
  Changes: package and class names, and localized strings read from
- the plugin's own resource bundle (SphinxPoStrings) instead of OStrings.
+ the plugin's own resource bundle (SphinxPoStrings) instead of OStrings;
+ reStructuredText options added outside of the generated code.
 
  **************************************************************************/
 
@@ -40,6 +41,8 @@ import java.util.TreeMap;
 import javax.swing.AbstractAction;
 
 import org.omegat.util.gui.StaticUIUtils;
+
+import tokyo.northside.omegat.filters.sphinxpo.rst.RstInlineMarkupProtector;
 
 /**
  * Modal dialog to edit the PO filter options.
@@ -64,6 +67,7 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         setModal(true);
         this.options = new TreeMap<String, String>(options);
         initComponents();
+        initRstComponents();
 
         String allowBlank = options.get(SphinxPoFilter.OPTION_ALLOW_BLANK);
         allowBlankCB.setSelected("true".equalsIgnoreCase(allowBlank));
@@ -78,6 +82,8 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         } else {
             formatStandardRB.setSelected(true);
         }
+
+        loadRstOptions(options);
 
         StaticUIUtils.setEscapeAction(this, new AbstractAction() {
             @Override
@@ -231,6 +237,7 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
         options.put(SphinxPoFilter.OPTION_AUTO_FILL_IN_PLURAL_STATEMENT,
                 Boolean.toString(autoFillInPluralStatementCB.isSelected()));
         options.put(SphinxPoFilter.OPTION_FORMAT_MONOLINGUAL, Boolean.toString(formatMonolingualRB.isSelected()));
+        saveRstOptions();
 
         doClose(RET_OK);
     }// GEN-LAST:event_okButtonActionPerformed
@@ -266,4 +273,112 @@ public class SphinxPoOptionsDialog extends javax.swing.JDialog {
     // End of variables declaration//GEN-END:variables
 
     private int returnStatus = RET_CANCEL;
+
+    // ------------------------------------------------------------------ reStructuredText options
+    // Added for the Sphinx PO filter outside of the generated code, so that the .form file stays as in OmegaT.
+
+    private javax.swing.JCheckBox rstInlineMarkupCB;
+    private javax.swing.JLabel rstRolesLabel;
+    private javax.swing.JTextField rstRolesTF;
+    private javax.swing.JButton rstRolesResetButton;
+    private javax.swing.JLabel rstDefaultRoleLabel;
+    private javax.swing.JComboBox<String> rstDefaultRoleCB;
+
+    private void initRstComponents() {
+        javax.swing.JPanel rstPanel = new javax.swing.JPanel(new java.awt.GridBagLayout());
+        rstPanel.setBorder(javax.swing.BorderFactory.createTitledBorder(
+                SphinxPoStrings.getString("RST_OPTIONS_TITLE")));
+
+        rstInlineMarkupCB = new javax.swing.JCheckBox();
+        org.openide.awt.Mnemonics.setLocalizedText(rstInlineMarkupCB, SphinxPoStrings.getString("RST_INLINE_MARKUP"));
+        rstInlineMarkupCB.addActionListener(e -> updateRstEnabled());
+
+        rstRolesLabel = new javax.swing.JLabel();
+        org.openide.awt.Mnemonics.setLocalizedText(rstRolesLabel,
+                SphinxPoStrings.getString("RST_NON_TRANSLATABLE_ROLES"));
+        rstRolesTF = new javax.swing.JTextField(40);
+        rstRolesTF.setToolTipText(SphinxPoStrings.getString("RST_NON_TRANSLATABLE_ROLES_TOOLTIP"));
+        rstRolesLabel.setLabelFor(rstRolesTF);
+        rstRolesResetButton = new javax.swing.JButton();
+        org.openide.awt.Mnemonics.setLocalizedText(rstRolesResetButton,
+                SphinxPoStrings.getString("RST_NON_TRANSLATABLE_ROLES_RESET"));
+        rstRolesResetButton.addActionListener(
+                e -> rstRolesTF.setText(RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST));
+
+        rstDefaultRoleLabel = new javax.swing.JLabel(SphinxPoStrings.getString("RST_DEFAULT_ROLE"));
+        rstDefaultRoleCB = new javax.swing.JComboBox<>(new String[] {
+            SphinxPoStrings.getString("RST_DEFAULT_ROLE_PROTECT"),
+            SphinxPoStrings.getString("RST_DEFAULT_ROLE_TRANSLATE")
+        });
+        rstDefaultRoleLabel.setLabelFor(rstDefaultRoleCB);
+
+        java.awt.Insets insets = new java.awt.Insets(3, 3, 3, 3);
+        java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+        c.insets = insets;
+        c.anchor = java.awt.GridBagConstraints.WEST;
+        c.gridx = 0;
+        c.gridy = 0;
+        c.gridwidth = 3;
+        rstPanel.add(rstInlineMarkupCB, c);
+
+        c = new java.awt.GridBagConstraints();
+        c.insets = insets;
+        c.anchor = java.awt.GridBagConstraints.WEST;
+        c.gridx = 0;
+        c.gridy = 1;
+        rstPanel.add(rstRolesLabel, c);
+        c.gridx = 1;
+        c.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        c.weightx = 1.0;
+        rstPanel.add(rstRolesTF, c);
+        c.gridx = 2;
+        c.fill = java.awt.GridBagConstraints.NONE;
+        c.weightx = 0;
+        rstPanel.add(rstRolesResetButton, c);
+
+        c = new java.awt.GridBagConstraints();
+        c.insets = insets;
+        c.anchor = java.awt.GridBagConstraints.WEST;
+        c.gridx = 0;
+        c.gridy = 2;
+        rstPanel.add(rstDefaultRoleLabel, c);
+        c.gridx = 1;
+        rstPanel.add(rstDefaultRoleCB, c);
+
+        c = new java.awt.GridBagConstraints();
+        c.insets = insets;
+        c.gridx = 0;
+        c.gridy = 5;
+        c.gridwidth = 3;
+        c.fill = java.awt.GridBagConstraints.HORIZONTAL;
+        jPanel1.add(rstPanel, c);
+        pack();
+    }
+
+    private void loadRstOptions(Map<String, String> options) {
+        rstInlineMarkupCB.setSelected(!SphinxPoFilter.INLINE_MARKUP_NONE.equalsIgnoreCase(
+                options.get(SphinxPoFilter.OPTION_INLINE_MARKUP)));
+        String roles = options.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES);
+        rstRolesTF.setText(roles == null ? RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST : roles);
+        rstDefaultRoleCB.setSelectedIndex(SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE.equalsIgnoreCase(
+                options.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE)) ? 1 : 0);
+        updateRstEnabled();
+    }
+
+    private void saveRstOptions() {
+        options.put(SphinxPoFilter.OPTION_INLINE_MARKUP, rstInlineMarkupCB.isSelected()
+                ? SphinxPoFilter.INLINE_MARKUP_RST : SphinxPoFilter.INLINE_MARKUP_NONE);
+        options.put(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES, rstRolesTF.getText().trim());
+        options.put(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE, rstDefaultRoleCB.getSelectedIndex() == 1
+                ? SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE : SphinxPoFilter.RST_DEFAULT_ROLE_PROTECT);
+    }
+
+    private void updateRstEnabled() {
+        boolean enabled = rstInlineMarkupCB.isSelected();
+        rstRolesLabel.setEnabled(enabled);
+        rstRolesTF.setEnabled(enabled);
+        rstRolesResetButton.setEnabled(enabled);
+        rstDefaultRoleLabel.setEnabled(enabled);
+        rstDefaultRoleCB.setEnabled(enabled);
+    }
 }

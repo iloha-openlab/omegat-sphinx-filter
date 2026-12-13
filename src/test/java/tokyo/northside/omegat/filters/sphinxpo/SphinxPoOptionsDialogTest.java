@@ -1,0 +1,169 @@
+/*
+ * OmegaT Sphinx PO filter plugin
+ *
+ * Copyright (C) 2026 Hiroshi Miura
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <https://www.gnu.org/licenses/>.
+ */
+package tokyo.northside.omegat.filters.sphinxpo;
+
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.GraphicsEnvironment;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+import javax.swing.AbstractButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
+
+import org.junit.Before;
+import org.junit.Rule;
+import org.junit.Test;
+import tokyo.northside.omegat.filters.sphinxpo.rst.RstInlineMarkupProtector;
+
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeFalse;
+
+/** The reStructuredText options of the dialog. Needs a display; skipped when headless (as in CI). */
+public class SphinxPoOptionsDialogTest {
+
+    @Rule
+    public final LocaleRule localeRule = new LocaleRule(Locale.ENGLISH);
+
+    @Before
+    public void needsDisplay() {
+        assumeFalse("needs a display", GraphicsEnvironment.isHeadless());
+    }
+
+    @Test
+    public void testDefaults() throws Exception {
+        Map<String, String> result = runDialog(Collections.emptyMap(), d -> {
+            assertTrue(find(d, JCheckBox.class, "Protect reStructuredText inline markup")
+                    .isSelected());
+            assertEquals(
+                    RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
+                    find(d, JTextField.class, null).getText());
+            assertEquals(0, find(d, JComboBox.class, null).getSelectedIndex());
+        });
+        assertEquals(SphinxPoFilter.INLINE_MARKUP_RST, result.get(SphinxPoFilter.OPTION_INLINE_MARKUP));
+        assertEquals(
+                RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
+                result.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES));
+        assertEquals(SphinxPoFilter.RST_DEFAULT_ROLE_PROTECT, result.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE));
+        // the options of the built-in filter are still saved
+        assertEquals("false", result.get(SphinxPoFilter.OPTION_FORMAT_MONOLINGUAL));
+    }
+
+    @Test
+    public void testLoadAndSave() throws Exception {
+        Map<String, String> options = new HashMap<>();
+        options.put(SphinxPoFilter.OPTION_INLINE_MARKUP, SphinxPoFilter.INLINE_MARKUP_NONE);
+        options.put(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES, "ref,doc");
+        options.put(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE, SphinxPoFilter.RST_DEFAULT_ROLE_TRANSLATE);
+        Map<String, String> result = runDialog(options, d -> {
+            JCheckBox markup = find(d, JCheckBox.class, "Protect reStructuredText inline markup");
+            JTextField roles = find(d, JTextField.class, null);
+            JComboBox<?> defaultRole = find(d, JComboBox.class, null);
+            assertFalse(markup.isSelected());
+            assertFalse("disabled while markup handling is off", roles.isEnabled());
+            assertEquals("ref,doc", roles.getText());
+            assertEquals(1, defaultRole.getSelectedIndex());
+
+            markup.doClick();
+            assertTrue(roles.isEnabled());
+            roles.setText(" guilabel, py:* ");
+            defaultRole.setSelectedIndex(0);
+        });
+        assertEquals(SphinxPoFilter.INLINE_MARKUP_RST, result.get(SphinxPoFilter.OPTION_INLINE_MARKUP));
+        assertEquals("guilabel, py:*", result.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES));
+        assertEquals(SphinxPoFilter.RST_DEFAULT_ROLE_PROTECT, result.get(SphinxPoFilter.OPTION_RST_DEFAULT_ROLE));
+    }
+
+    @Test
+    public void testResetRoles() throws Exception {
+        Map<String, String> result = runDialog(
+                Collections.singletonMap(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES, ""),
+                d -> find(d, AbstractButton.class, "Defaults").doClick());
+        assertEquals(
+                RstInlineMarkupProtector.DEFAULT_NON_TRANSLATABLE_ROLES_LIST,
+                result.get(SphinxPoFilter.OPTION_RST_NON_TRANSLATABLE_ROLES));
+    }
+
+    // ------------------------------------------------------------------ helpers
+
+    private interface DialogAction {
+        void run(SphinxPoOptionsDialog dialog) throws Exception;
+    }
+
+    /** Opens the dialog without showing it, runs the action, presses OK and returns the options. */
+    private static Map<String, String> runDialog(Map<String, String> options, DialogAction action) throws Exception {
+        List<Map<String, String>> result = new ArrayList<>();
+        List<Throwable> errors = new ArrayList<>();
+        SwingUtilities.invokeAndWait(() -> {
+            SphinxPoOptionsDialog dialog = new SphinxPoOptionsDialog(null, options);
+            try {
+                action.run(dialog);
+                find(dialog, AbstractButton.class, "OK").doClick();
+                assertEquals(SphinxPoOptionsDialog.RET_OK, dialog.getReturnStatus());
+                result.add(dialog.getOptions());
+            } catch (Throwable t) {
+                errors.add(t);
+            } finally {
+                dialog.dispose();
+            }
+        });
+        if (!errors.isEmpty()) {
+            Throwable t = errors.get(0);
+            if (t instanceof Exception) {
+                throw (Exception) t;
+            }
+            throw (Error) t;
+        }
+        return result.get(0);
+    }
+
+    /** First component of a type, with the given button text (mnemonic markers removed) when text is not null. */
+    private static <T extends Component> T find(Container root, Class<T> type, String text) {
+        for (Component c : root.getComponents()) {
+            if (type.isInstance(c)
+                    && (text == null || (c instanceof AbstractButton && text.equals(((AbstractButton) c).getText())))) {
+                return type.cast(c);
+            }
+            if (c instanceof Container) {
+                T found = findOrNull((Container) c, type, text);
+                if (found != null) {
+                    return found;
+                }
+            }
+        }
+        throw new AssertionError("not found: " + type.getSimpleName() + " " + text);
+    }
+
+    private static <T extends Component> T findOrNull(Container root, Class<T> type, String text) {
+        try {
+            return find(root, type, text);
+        } catch (AssertionError e) {
+            return null;
+        }
+    }
+}
