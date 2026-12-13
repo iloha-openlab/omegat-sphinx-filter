@@ -73,13 +73,49 @@ Besides the options of the built-in PO filter:
 | Protect reStructuredText inline markup | on | Off: the filter behaves exactly like the built-in PO filter. |
 | Roles not to translate | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math,class,func,meth,attr,mod,data,const,exc,obj,samp,command,code,*:*` | Comma separated role names whose content is protected. `*` matches any characters: `py:*`, or `*:*` for every role with a domain. `Defaults` restores the list. |
 | Interpreted text without role (`` `text` ``) | Protect | `Translate` leaves the text translatable. |
+| Markup touching CJK text in translations | Leave as it is | See [Markup in CJK text](#markup-in-cjk-text). |
 
 In `omegat/filters.xml` of a project, the options are stored as `inlineMarkup` (`rst` / `none`),
-`rstNonTranslatableRoles` and `rstDefaultRole` (`protect` / `translate`).
+`rstNonTranslatableRoles`, `rstDefaultRole` (`protect` / `translate`) and `rstCjkBoundary` (`off` / `warn` /
+`fix`).
 
 These options change the segments OmegaT shows (which markup becomes a tag), so set them before you start
 translating. Translations already made remain in the project memory, but segments whose tags change do not
 find them as exact matches any more.
+
+## Markup in CJK text
+
+reStructuredText recognizes inline markup only when the start-string is preceded, and the end-string followed,
+by whitespace or punctuation. Japanese, Chinese and Korean sentences have no spaces between words, so a
+translation such as `この``from``句は` is written as plain text, and Sphinx warns
+`Inline literal start-string without end-string`. An escaped space, which reStructuredText removes, makes it
+markup: `この\ ``from``\ 句は`.
+
+The option *Markup touching CJK text in translations* (`rstCjkBoundary`) handles this when the translated
+file is written:
+
+- *Leave as it is* (`off`): write the translation as it is.
+- *Warn in the log* (`warn`): write it as it is and log a warning with the file name and the start of the
+  msgid, for each segment that needs `\ `.
+- *Insert "\ " when writing* (`fix`): insert `\ ` where a CJK letter or digit touches markup. Nothing is
+  inserted next to whitespace or punctuation (`、` `。` `「` `」` included), which reStructuredText accepts, nor
+  where `\ ` is already there. Translations in OmegaT do not change, only the written file.
+
+Markup is found where the filter put it back: the tags and the protected parts of the segment. Markup the
+translator typed that is not in the source is not checked. Messages without translation are written as in the
+source.
+
+To check a translated file with Sphinx, put it where the project's `locale_dirs` points
+(`locales/<language>/LC_MESSAGES/` by default) and build that language with warnings as errors:
+
+```
+sphinx-build -b html -D language=ja -E -W --keep-going source build/html-ja
+```
+
+With markup not recognized, docutils reports
+`Inline literal start-string without end-string` or
+`Inline interpreted text or phrase reference start-string without end-string` with the line of the source and
+`<translated>`.
 
 ## Build
 
