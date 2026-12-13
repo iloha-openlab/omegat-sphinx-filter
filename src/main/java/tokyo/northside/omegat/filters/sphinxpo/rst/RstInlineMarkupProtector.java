@@ -19,15 +19,15 @@
 package tokyo.northside.omegat.filters.sphinxpo.rst;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.Collection;
-import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+
+import tokyo.northside.omegat.filters.sphinxpo.markup.InlineMarkupProtector;
+import tokyo.northside.omegat.filters.sphinxpo.markup.MarkupSpan;
+import tokyo.northside.omegat.filters.sphinxpo.markup.RoleSet;
 
 /**
  * Finds reStructuredText inline markup as written in Sphinx documents.
@@ -64,28 +64,11 @@ public final class RstInlineMarkupProtector implements InlineMarkupProtector {
         TRANSLATE
     }
 
-    /**
-     * Roles whose content is not translated, by default, as a comma separated list in the order to show to users.
-     *
-     * <p>Besides Sphinx's reference roles, it holds the roles for code and objects of the standard (Python) domain
-     * and {@code *:*}, which matches every role with an explicit domain ({@code :py:func:}, {@code :c:macro:}).
-     */
-    public static final String DEFAULT_NON_TRANSLATABLE_ROLES_LIST = "ref,doc,numref,kbd,file,envvar,option,program,"
-            + "term,abbr,download,math,class,func,meth,attr,mod,data,const,exc,obj,samp,command,code,*:*";
+    /** See {@link RoleSet#DEFAULT_NON_TRANSLATABLE_ROLES_LIST}. */
+    public static final String DEFAULT_NON_TRANSLATABLE_ROLES_LIST = RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES_LIST;
 
-    /** {@link #DEFAULT_NON_TRANSLATABLE_ROLES_LIST} as a set. */
-    public static final Set<String> DEFAULT_NON_TRANSLATABLE_ROLES =
-            Collections.unmodifiableSet(parseRoleList(DEFAULT_NON_TRANSLATABLE_ROLES_LIST));
-
-    /**
-     * Sphinx cross-reference roles that accept an explicit title, {@code :ref:`Title <target>`}. When such a role is
-     * non-translatable, the title is still translated. Roles with a domain ({@code py:func}) are cross-reference roles
-     * as well.
-     *
-     * <p>A fixed list chosen from Sphinx's XRefRole-based roles.
-     */
-    static final Set<String> EXPLICIT_TITLE_ROLES = Collections.unmodifiableSet(new HashSet<>(
-            Arrays.asList("ref", "doc", "numref", "term", "download", "keyword", "option", "envvar", "token", "any")));
+    /** See {@link RoleSet#DEFAULT_NON_TRANSLATABLE_ROLES}. */
+    public static final Set<String> DEFAULT_NON_TRANSLATABLE_ROLES = RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES;
 
     /** Simple reference name: alphanumerics plus isolated internal hyphens, underscores, periods, colons, pluses. */
     private static final String SIMPLE_NAME = "(?:(?!_)\\w)+(?:[-._+:](?:(?!_)\\w)+)*";
@@ -107,12 +90,7 @@ public final class RstInlineMarkupProtector implements InlineMarkupProtector {
     private static final Pattern EMBEDDED_LINK =
             Pattern.compile("(?:\\s+|^)<(?!\\s)([^<>]+)(?<!\\s)>$", Pattern.DOTALL);
 
-    /** Sphinx {@code explicit_title_re}: {@code ^(.+?)\s*(?<!\x00)<(.*?)>$}. */
-    private static final Pattern EXPLICIT_TITLE = Pattern.compile("^(.+?)\\s*(?<!\\\\)<(.*?)>$", Pattern.DOTALL);
-
-    private final Set<String> nonTranslatableRoles;
-    private final Set<String> exactRoles;
-    private final List<Pattern> wildcardRoles;
+    private final RoleSet roles;
     private final DefaultRole defaultRole;
 
     /** Uses {@link #DEFAULT_NON_TRANSLATABLE_ROLES} and protects interpreted text with the default role. */
@@ -126,68 +104,22 @@ public final class RstInlineMarkupProtector implements InlineMarkupProtector {
      * @param defaultRole how to treat interpreted text without a role
      */
     public RstInlineMarkupProtector(Collection<String> nonTranslatableRoles, DefaultRole defaultRole) {
-        Set<String> roles = new HashSet<>();
-        Set<String> exact = new HashSet<>();
-        List<Pattern> wildcards = new ArrayList<>();
-        for (String r : nonTranslatableRoles) {
-            String name = r.toLowerCase(Locale.ROOT);
-            roles.add(name);
-            if (name.indexOf('*') >= 0) {
-                wildcards.add(Pattern.compile(globToRegex(name)));
-            } else {
-                exact.add(name);
-            }
-        }
-        this.nonTranslatableRoles = Collections.unmodifiableSet(roles);
-        this.exactRoles = exact;
-        this.wildcardRoles = wildcards;
+        this.roles = new RoleSet(nonTranslatableRoles);
         this.defaultRole = defaultRole == null ? DefaultRole.PROTECT : defaultRole;
-    }
-
-    private static String globToRegex(String glob) {
-        StringBuilder regex = new StringBuilder();
-        int from = 0;
-        for (int k = glob.indexOf('*'); k >= 0; k = glob.indexOf('*', from)) {
-            regex.append(Pattern.quote(glob.substring(from, k))).append(".*");
-            from = k + 1;
-        }
-        return regex.append(Pattern.quote(glob.substring(from))).toString();
     }
 
     /** Whether the content of a role (name in lower case) is not translated. */
     boolean isNonTranslatableRole(String name) {
-        if (exactRoles.contains(name)) {
-            return true;
-        }
-        for (Pattern p : wildcardRoles) {
-            if (p.matcher(name).matches()) {
-                return true;
-            }
-        }
-        return false;
+        return roles.isNonTranslatable(name);
     }
 
-    /**
-     * Parses a comma separated list of role names, as stored in a filter option.
-     *
-     * @param list comma separated names, may be null
-     * @return names in lower case, without blanks and empty items
-     */
+    /** See {@link RoleSet#parseRoleList(String)}. */
     public static Set<String> parseRoleList(String list) {
-        Set<String> roles = new HashSet<>();
-        if (list != null) {
-            for (String r : list.split(",")) {
-                String name = r.trim().toLowerCase(Locale.ROOT);
-                if (!name.isEmpty()) {
-                    roles.add(name);
-                }
-            }
-        }
-        return roles;
+        return RoleSet.parseRoleList(list);
     }
 
     public Set<String> getNonTranslatableRoles() {
-        return nonTranslatableRoles;
+        return roles.getNonTranslatableRoles();
     }
 
     public DefaultRole getDefaultRole() {
@@ -447,25 +379,7 @@ public final class RstInlineMarkupProtector implements InlineMarkupProtector {
             return new MarkupSpan(
                     start, end, contentStart, contentEnd, MarkupSpan.Kind.INTERPRETED, translate, null, null);
         }
-        String name = role.toLowerCase(Locale.ROOT);
-        if (!isNonTranslatableRole(name)) {
-            return new MarkupSpan(start, end, contentStart, contentEnd, MarkupSpan.Kind.ROLE, true, name, null);
-        }
-        if (hasExplicitTitle(name)) {
-            Matcher m = EXPLICIT_TITLE.matcher(content);
-            if (m.matches()) {
-                return new MarkupSpan(
-                        start,
-                        end,
-                        contentStart,
-                        contentStart + m.end(1),
-                        MarkupSpan.Kind.ROLE,
-                        true,
-                        name,
-                        m.group(2));
-            }
-        }
-        return new MarkupSpan(start, end, contentStart, contentEnd, MarkupSpan.Kind.ROLE, false, name, content);
+        return roles.classify(text, start, end, contentStart, contentEnd, role);
     }
 
     private static MarkupSpan classifyReference(
@@ -493,10 +407,6 @@ public final class RstInlineMarkupProtector implements InlineMarkupProtector {
         // named reference: the text is the name of the target
         return new MarkupSpan(
                 start, end, contentStart, contentEnd, MarkupSpan.Kind.HYPERLINK_REFERENCE, false, null, content);
-    }
-
-    private static boolean hasExplicitTitle(String role) {
-        return EXPLICIT_TITLE_ROLES.contains(role) || role.indexOf(':') >= 0;
     }
 
     // ------------------------------------------------------------------ recognition rules

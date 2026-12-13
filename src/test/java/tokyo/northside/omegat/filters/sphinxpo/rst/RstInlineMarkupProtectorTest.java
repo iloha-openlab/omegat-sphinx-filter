@@ -24,6 +24,8 @@ import java.util.Collections;
 import java.util.List;
 
 import org.junit.Test;
+import tokyo.northside.omegat.filters.sphinxpo.markup.InlineMarkupProtector;
+import tokyo.northside.omegat.filters.sphinxpo.markup.MarkupSpan;
 
 import static org.junit.Assert.assertEquals;
 

@@ -16,7 +16,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
-package tokyo.northside.omegat.filters.sphinxpo.rst;
+package tokyo.northside.omegat.filters.sphinxpo.markup;
 
 import java.util.Objects;
 
@@ -30,26 +30,42 @@ import java.util.Objects;
  */
 public final class MarkupSpan {
 
-    /** Kinds of inline markup. */
+    /** Kinds of inline markup, of reStructuredText and MyST (Markdown). */
     public enum Kind {
-        /** {@code ``literal``} */
+        /** reStructuredText {@code ``literal``}; MyST inline code {@code `code`} */
         LITERAL,
         /** {@code `text`} with the default role */
         INTERPRETED,
-        /** {@code :role:`text`} or {@code `text`:role:} */
+        /** {@code :role:`text`} or {@code `text`:role:}; MyST {@code {role}`text`} */
         ROLE,
-        /** {@code `text`_}, {@code `text`__}, {@code `Text <uri>`_} */
+        /**
+         * {@code `text`_}, {@code `text`__}, {@code `Text <uri>`_}; MyST {@code [text](uri)} and {@code
+         * [text][label]}
+         */
         HYPERLINK_REFERENCE,
         /** {@code |name|}, {@code |name|_}, {@code |name|__} */
         SUBSTITUTION_REFERENCE,
-        /** {@code [1]_}, {@code [#]_}, {@code [#name]_}, {@code [*]_} */
+        /** {@code [1]_}, {@code [#]_}, {@code [#name]_}, {@code [*]_}; MyST {@code [^name]} */
         FOOTNOTE_REFERENCE,
         /** {@code [CIT2002]_} */
         CITATION_REFERENCE,
         /** {@code **strong**} */
         STRONG,
-        /** {@code *emphasis*} */
-        EMPHASIS
+        /** {@code *emphasis*}; MyST also {@code _emphasis_} */
+        EMPHASIS,
+        /** MyST {@code ![alt](uri)} */
+        IMAGE,
+        /** MyST {@code <https://example.org>} */
+        AUTOLINK,
+        /**
+         * MyST raw HTML: a tag protected as a whole ({@code <br>}), or an element whose text is translated ({@code
+         * <a href="#x">text</a>}); the role is the tag name in lower case
+         */
+        HTML,
+        /** MyST {@code {.class #id}} after inline markup, or a bracketed span {@code [text]{.class}} */
+        ATTRIBUTES,
+        /** MyST {@code $math$} (extension {@code dollarmath}) */
+        MATH
     }
 
     private final int start;
@@ -70,7 +86,8 @@ public final class MarkupSpan {
      * @param contentEnd end of the content, exclusive
      * @param kind kind of markup
      * @param translatableContent whether the content is to be translated
-     * @param role role name in lower case for {@link Kind#ROLE}, otherwise null
+     * @param role role name in lower case for {@link Kind#ROLE}, tag name in lower case for {@link Kind#HTML},
+     *     otherwise null
      * @param target link target, URI, label, substitution name or footnote label, or null
      */
     public MarkupSpan(
@@ -121,7 +138,7 @@ public final class MarkupSpan {
         return translatableContent;
     }
 
-    /** Role name in lower case, for {@link Kind#ROLE}; null otherwise. */
+    /** Role name in lower case for {@link Kind#ROLE}, tag name in lower case for {@link Kind#HTML}; null otherwise. */
     public String getRole() {
         return role;
     }
