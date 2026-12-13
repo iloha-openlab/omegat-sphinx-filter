@@ -34,6 +34,9 @@ dependencies {
     implementation("commons-io:commons-io:2.19.0")
     implementation("org.apache.commons:commons-lang3:3.20.0")
     compileOnly("org.jspecify:jspecify:1.0.1")
+    // org.openide.awt.Mnemonics, used by the options dialog copied from OmegaT.
+    // OmegaT 6.1.1 ships this exact version but declares it with runtime scope only.
+    compileOnly("org.omegat:lib-mnemonics:1.2")
     testFixturesApi("junit:junit:4.13.2")
     testFixturesApi("xmlunit:xmlunit:1.6")
     testFixturesApi("org.xmlunit:xmlunit-assertj3:2.13.0")
@@ -83,6 +86,14 @@ val jar by tasks.getting(Jar::class) {
 spotless {
     java {
         target(listOf("src/*/java/**/*.java"))
+        // Files copied from OmegaT v6.1.1 keep the upstream formatting, so that
+        // they can be diffed against org.omegat.filters2.po.PoFilter and friends
+        // (and changes proposed back to OmegaT stay readable).
+        targetExclude(
+            "src/main/java/tokyo/northside/omegat/filters/sphinxpo/SphinxPoFilter.java",
+            "src/main/java/tokyo/northside/omegat/filters/sphinxpo/SphinxPoOptionsDialog.java",
+            "src/test/java/tokyo/northside/omegat/filters/sphinxpo/SphinxPoFilterTest.java",
+        )
         removeUnusedImports()
         palantirJavaFormat()
         importOrder("org.omegat", "java", "javax", "", "\\#")
