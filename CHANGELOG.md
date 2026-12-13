@@ -8,6 +8,9 @@ All notable changes to this project will be documented in this file.
   options and output.
 - Protection of reStructuredText inline markup as OmegaT tags: inline literals, roles not to translate,
   interpreted text with the default role, substitution, footnote and citation references.
+- Markup with translatable content as paired OmegaT tags (`<g0>Save</g0>`): translatable roles, titles of
+  cross-reference roles, hyperlinks, strong and emphasis. Tags are restored wherever the translator moves them;
+  markup of existing translations gets the tags of the source.
 - Options `inlineMarkup`, `rstNonTranslatableRoles` and `rstDefaultRole`, also in the options dialog.
 - Error message on OmegaT versions older than 6.1.1.
 

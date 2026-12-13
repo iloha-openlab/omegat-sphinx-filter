@@ -4,18 +4,31 @@ A file filter for [OmegaT](https://omegat.org/) to translate the PO files that
 [Sphinx](https://www.sphinx-doc.org/) generates (`sphinx-build -b gettext`, `sphinx-intl update`).
 
 It reads and writes PO files exactly like OmegaT's built-in PO filter, and in addition protects the
-reStructuredText inline markup in the messages, so that a translation cannot break it:
+reStructuredText inline markup in the messages, so that a translation cannot break it.
 
-| Markup in the source | Handling |
+Markup that must not be translated is protected as a whole and shown as a tag:
+
+| Markup in the source | Shown in OmegaT as |
 |---|---|
-| ` ``literal`` ` | protected as a whole |
-| `` `text` `` (default role) | protected as a whole (option: translate) |
-| `` :ref:`label` ``, `` :doc:`path` ``, `` :kbd:`Ctrl+S` ``, `` :py:func:`name` ``, … (roles not to translate) | protected as a whole |
-| `\|substitution\|`, `[#]_`, `[1]_`, `[#name]_`, `[*]_`, `[CITATION]_` | protected as a whole |
+| ` ``literal`` ` | ` ``literal`` ` (tag) |
+| `` `text` `` (default role) | `` `text` `` (tag; option: translate, see below) |
+| `` :ref:`label` ``, `` :doc:`path` ``, `` :kbd:`Ctrl+S` ``, `` :py:func:`name` ``, … (roles not to translate) | the same (tag) |
+| `\|substitution\|`, `[#]_`, `[1]_`, `[#name]_`, `[*]_`, `[CITATION]_` | the same (tag) |
 
-Protected markup appears as a tag in OmegaT's editor; OmegaT's tag validation reports translations in which
-it is missing or altered. Markup whose content is translated, such as `` :guilabel:`Save` ``,
-`` :ref:`Text <label>` ``, `` `Text <https://…>`_ ``, `**strong**` and `*emphasis*`, is left as text for now.
+Markup whose content is translated becomes a pair of tags around the content, like the tags of HTML files:
+
+| Markup in the source | Shown in OmegaT as |
+|---|---|
+| `` :guilabel:`Save` ``, `` :menuselection:`File --> Exit` `` (other roles) | `<g0>Save</g0>`, `<m1>File --> Exit</m1>` |
+| `` :ref:`Getting started <start>` `` (title of a role not to translate) | `<r0>Getting started</r0>` |
+| `` `QGIS <https://qgis.org>`_ ``, `` `anonymous`__ `` | `<a0>QGIS</a0>`, `<a1>anonymous</a1>` |
+| `**strong**`, `*emphasis*` | `<b0>strong</b0>`, `<i1>emphasis</i1>` |
+
+The tooltip of a tag shows the markup it stands for. When the translation is written, every tag is replaced by
+its markup, wherever the translator moved it. OmegaT's tag validation (`Tools > Check Issues`) reports missing,
+altered and broken tags; check *Allow translated tags to be in a different order*
+(`Options > Preferences… > Tag Processing`) when the translation needs the tags in another order. Markup in existing translations (msgstr) that matches markup of the source gets the
+same tags when the file is loaded.
 
 Inline markup is recognized following the
 [inline markup recognition rules](https://docutils.sourceforge.io/docs/ref/rst/restructuredtext.html#inline-markup-recognition-rules)
@@ -63,6 +76,10 @@ Besides the options of the built-in PO filter:
 
 In `omegat/filters.xml` of a project, the options are stored as `inlineMarkup` (`rst` / `none`),
 `rstNonTranslatableRoles` and `rstDefaultRole` (`protect` / `translate`).
+
+These options change the segments OmegaT shows (which markup becomes a tag), so set them before you start
+translating. Translations already made remain in the project memory, but segments whose tags change do not
+find them as exact matches any more.
 
 ## Build
 

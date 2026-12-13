@@ -33,8 +33,8 @@
  (commit 9a3f591191cf450c60d8312650a039c3aae06c67) src/org/omegat/filters2/po/PoFilter.java.
  Changes: package and class names, and localized strings read from
  the plugin's own resource bundle (SphinxPoStrings) instead of OStrings;
- options for reStructuredText inline markup, protected through
- RstMarkupAdapter.
+ options for reStructuredText inline markup, converted to protected parts
+ and tags, and back, through RstMarkupAdapter.
 
  **************************************************************************/
 
@@ -746,39 +746,48 @@ public class SphinxPoFilter extends AbstractFilter {
         String omtPath = path + pathSuffix;
         if (entryParseCallback != null) {
             if (formatMonolingual) {
+                RstMarkupAdapter.Segment segment = rstSegment(translation);
+                translation = segment.getText();
                 List<ProtectedPart> protectedParts = TagUtil.applyCustomProtectedParts(translation,
-                        PatternConsts.PRINTF_VARS, rstProtectedParts(translation));
+                        PatternConsts.PRINTF_VARS, segment.getProtectedParts());
                 entryParseCallback.addEntry(source, translation, null, fuzzy, comments, omtPath,
                         this, protectedParts);
             } else {
+                RstMarkupAdapter.Segment segment = rstSegment(source);
+                source = segment.getText();
                 List<ProtectedPart> protectedParts = TagUtil.applyCustomProtectedParts(source,
-                        PatternConsts.PRINTF_VARS, rstProtectedParts(source));
+                        PatternConsts.PRINTF_VARS, segment.getProtectedParts());
                 if (fuzzyTrue) { // We add a reference entry
                     String[] props = { SegmentProperties.COMMENT, comments, SegmentProperties.REFERENCE,
                             "true" };
-                    entryParseCallback.addEntryWithProperties(null, sourceFuzzyTrue.toString(), translation,
-                            false, props, omtPath, this, null);
+                    RstMarkupAdapter.Segment fuzzySegment = rstSegment(sourceFuzzyTrue.toString());
+                    entryParseCallback.addEntryWithProperties(null, fuzzySegment.getText(),
+                            fuzzySegment.toTags(translation), false, props, omtPath, this, null);
                     fuzzyTrue = false;
                     // Do not load false fuzzy when there is a real one
                     fuzzy = false;
                     translation = null;
                 }
+                translation = segment.toTags(translation);
                 entryParseCallback.addEntry(null, source, translation, fuzzy, comments, omtPath,
                         this, protectedParts);
             }
         } else if (entryAlignCallback != null) {
-            entryAlignCallback.addTranslation(null, source, translation, fuzzy, omtPath, this);
+            RstMarkupAdapter.Segment segment = rstSegment(source);
+            entryAlignCallback.addTranslation(null, segment.getText(), segment.toTags(translation), fuzzy, omtPath,
+                    this);
         }
     }
 
     /**
-     * Protected parts of the reStructuredText inline markup of a segment, to be merged with the printf placeholders
-     * by {@code TagUtil.applyCustomProtectedParts}.
+     * The reStructuredText inline markup of a segment converted for OmegaT: the text with tags, the protected parts
+     * to merge with the printf placeholders, and the conversion of translations.
      *
-     * @return the parts, or null when inline markup handling is off or there is none, as the built-in filter passes
+     * @return the segment; without markup handling ({@code inlineMarkup=none}) the text as it is and no protected
+     *         parts, as the built-in filter passes
      */
-    private List<ProtectedPart> rstProtectedParts(String text) {
-        return rstMarkup == null ? null : rstMarkup.protectedParts(text);
+    private RstMarkupAdapter.Segment rstSegment(String text) {
+        return rstMarkup == null ? RstMarkupAdapter.Segment.plain(text) : rstMarkup.segment(text);
     }
 
     /**
@@ -936,7 +945,14 @@ public class SphinxPoFilter extends AbstractFilter {
         if (isHeader && skipHeader) {
             translation = entry;
         } else if (entryTranslateCallback != null) {
-            translation = entryTranslateCallback.getTranslation(id, entry, path + pathSuffix);
+            if (isHeader) {
+                translation = entryTranslateCallback.getTranslation(id, entry, path + pathSuffix);
+            } else {
+                // OmegaT knows the segment with tags; put the markup back into its translation
+                RstMarkupAdapter.Segment segment = rstSegment(entry);
+                translation = segment.restore(
+                        entryTranslateCallback.getTranslation(id, segment.getText(), path + pathSuffix));
+            }
         } else {
             translation = null;
         }

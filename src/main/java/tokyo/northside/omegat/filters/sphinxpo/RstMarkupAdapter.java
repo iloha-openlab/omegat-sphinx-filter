@@ -22,11 +22,14 @@ import org.omegat.core.data.ProtectedPart;
 import org.omegat.util.TagUtil;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import tokyo.northside.omegat.filters.sphinxpo.rst.InlineMarkupProtector;
@@ -34,8 +37,8 @@ import tokyo.northside.omegat.filters.sphinxpo.rst.MarkupSpan;
 import tokyo.northside.omegat.filters.sphinxpo.rst.RstInlineMarkupProtector;
 
 /**
- * Converts the inline markup found by an {@link InlineMarkupProtector} into OmegaT's protected parts. This is the
- * only place where the OmegaT-independent {@code rst} package meets OmegaT's data types.
+ * Converts the inline markup found by an {@link InlineMarkupProtector} into OmegaT's protected parts and tags, and
+ * back. This is the only place where the OmegaT-independent {@code rst} package meets OmegaT's data types.
  */
 final class RstMarkupAdapter {
 
@@ -66,37 +69,204 @@ final class RstMarkupAdapter {
     }
 
     /**
-     * Protected parts for the markup of a segment that is protected as a whole.
+     * Converts the inline markup of a segment for OmegaT.
      *
-     * <p>OmegaT matches protected parts by text, in list order ({@code TagUtil.buildTagList}), so the parts are
-     * unique and the longest come first: a shorter part cannot then claim text inside a longer one. Parts of equal
-     * length keep the order of the source.
+     * <ul>
+     *   <li>Markup protected as a whole stays in the text and becomes a protected part.
+     *   <li>Markup with translatable content becomes a pair of OmegaT tags around the content, such as {@code
+     *       <g0>Save</g0>} for {@code :guilabel:`Save`}; the tags are protected parts too, whose details are the
+     *       original markup.
+     * </ul>
+     *
+     * <p>OmegaT matches protected parts by text, in list order ({@code TagUtil.buildTagList}). The parts protected
+     * as a whole are therefore unique and the longest come first, so that a shorter part cannot claim text inside a
+     * longer one; parts of equal length keep the order of the source. The tags follow.
      *
      * @param text the source text of the segment, may be null
-     * @return the parts, or null when there are none; the list is mutable, so that {@code
-     *     TagUtil.applyCustomProtectedParts} can add the printf placeholders to it
      */
-    List<ProtectedPart> protectedParts(String text) {
+    Segment segment(String text) {
         if (text == null || text.isEmpty()) {
-            return null;
+            return Segment.plain(text);
         }
-        List<MarkupSpan> spans = new ArrayList<>();
+        List<MarkupSpan> spans = protector.find(text);
+        if (spans.isEmpty()) {
+            return Segment.plain(text);
+        }
+
+        List<MarkupSpan> whole = new ArrayList<>();
         Set<String> seen = new HashSet<>();
-        for (MarkupSpan span : protector.find(text)) {
+        for (MarkupSpan span : spans) {
             if (!span.isTranslatableContent() && seen.add(span.text(text))) {
-                spans.add(span);
+                whole.add(span);
             }
         }
-        if (spans.isEmpty()) {
-            return null;
-        }
-        spans.sort(Comparator.comparingInt((MarkupSpan s) -> s.getEnd() - s.getStart())
+        whole.sort(Comparator.comparingInt((MarkupSpan s) -> s.getEnd() - s.getStart())
                 .reversed());
-        List<ProtectedPart> parts = new ArrayList<>(spans.size());
-        for (MarkupSpan span : spans) {
+        List<ProtectedPart> parts = new ArrayList<>();
+        for (MarkupSpan span : whole) {
             parts.add(toProtectedPart(span.text(text), details(text, span)));
         }
-        return parts;
+
+        StringBuilder tagged = new StringBuilder();
+        List<TagPair> pairs = new ArrayList<>();
+        int pos = 0;
+        int number = 0;
+        for (MarkupSpan span : spans) {
+            if (!span.isTranslatableContent()) {
+                continue;
+            }
+            char letter = tagLetter(span);
+            // a tag must not be confused with text of the source that looks like one
+            while (text.contains("<" + letter + number + ">") || text.contains("</" + letter + number + ">")) {
+                number++;
+            }
+            TagPair pair = new TagPair(
+                    "<" + letter + number + ">", "</" + letter + number + ">", span.prefix(text), span.suffix(text));
+            number++;
+            pairs.add(pair);
+            tagged.append(text, pos, span.getStart())
+                    .append(pair.open)
+                    .append(span.content(text))
+                    .append(pair.close);
+            pos = span.getEnd();
+            parts.add(toTagPart(pair.open, pair.openOriginal));
+            parts.add(toTagPart(pair.close, pair.closeOriginal));
+        }
+        tagged.append(text, pos, text.length());
+        return new Segment(tagged.toString(), parts.isEmpty() ? null : parts, pairs, protector);
+    }
+
+    /** Tag letter by kind of markup, as OmegaT uses the first letter of an element name. */
+    private static char tagLetter(MarkupSpan span) {
+        switch (span.getKind()) {
+            case ROLE:
+                char c = span.getRole().charAt(0);
+                return c >= 'a' && c <= 'z' ? c : 'r';
+            case HYPERLINK_REFERENCE:
+                return 'a';
+            case STRONG:
+                return 'b';
+            case EMPHASIS:
+                return 'i';
+            case INTERPRETED:
+                return 't';
+            default:
+                return 'x';
+        }
+    }
+
+    /** A pair of OmegaT tags and the markup it stands for. */
+    private static final class TagPair {
+        final String open;
+        final String close;
+        final String openOriginal;
+        final String closeOriginal;
+
+        TagPair(String open, String close, String openOriginal, String closeOriginal) {
+            this.open = open;
+            this.close = close;
+            this.openOriginal = openOriginal;
+            this.closeOriginal = closeOriginal;
+        }
+    }
+
+    /** A segment as given to OmegaT, and the conversions of its translations. */
+    static final class Segment {
+
+        private static final Pattern TAG = Pattern.compile("</?[a-z][0-9]+>");
+
+        private final String text;
+        private final List<ProtectedPart> protectedParts;
+        private final List<TagPair> pairs;
+        private final Map<String, String> originals = new HashMap<>();
+        private final InlineMarkupProtector protector;
+
+        private Segment(
+                String text, List<ProtectedPart> protectedParts, List<TagPair> pairs, InlineMarkupProtector protector) {
+            this.text = text;
+            this.protectedParts = protectedParts;
+            this.pairs = pairs;
+            this.protector = protector;
+            for (TagPair pair : pairs) {
+                originals.put(pair.open, pair.openOriginal);
+                originals.put(pair.close, pair.closeOriginal);
+            }
+        }
+
+        /** A segment without markup: the text as it is, no protected parts. */
+        static Segment plain(String text) {
+            return new Segment(text, null, Collections.emptyList(), null);
+        }
+
+        /** The text for OmegaT, with tags. */
+        String getText() {
+            return text;
+        }
+
+        /**
+         * The protected parts, or null when there are none. The list is mutable, so that {@code
+         * TagUtil.applyCustomProtectedParts} can add the printf placeholders to it.
+         */
+        List<ProtectedPart> getProtectedParts() {
+            return protectedParts;
+        }
+
+        /**
+         * Puts the markup back into a translation made by OmegaT. Every tag of this segment is replaced by its
+         * markup wherever it is, so tags moved by the translator are restored as well; other text is kept.
+         *
+         * @param translation the translation with tags, may be null
+         */
+        String restore(String translation) {
+            if (translation == null || originals.isEmpty()) {
+                return translation;
+            }
+            Matcher m = TAG.matcher(translation);
+            StringBuffer sb = new StringBuffer();
+            while (m.find()) {
+                String original = originals.get(m.group());
+                m.appendReplacement(sb, Matcher.quoteReplacement(original != null ? original : m.group()));
+            }
+            m.appendTail(sb);
+            return sb.toString();
+        }
+
+        /**
+         * Converts the markup of an existing translation (msgstr) into the tags of this segment. Markup with the
+         * same opening and closing strings as markup of the source gets its tags, in order of appearance; other
+         * markup stays as text.
+         *
+         * @param translation the translation from the file, may be null
+         */
+        String toTags(String translation) {
+            if (translation == null || pairs.isEmpty()) {
+                return translation;
+            }
+            boolean[] used = new boolean[pairs.size()];
+            StringBuilder sb = new StringBuilder();
+            int pos = 0;
+            for (MarkupSpan span : protector.find(translation)) {
+                if (!span.isTranslatableContent()) {
+                    continue;
+                }
+                String prefix = span.prefix(translation);
+                String suffix = span.suffix(translation);
+                for (int i = 0; i < pairs.size(); i++) {
+                    TagPair pair = pairs.get(i);
+                    if (!used[i] && pair.openOriginal.equals(prefix) && pair.closeOriginal.equals(suffix)) {
+                        used[i] = true;
+                        sb.append(translation, pos, span.getStart())
+                                .append(pair.open)
+                                .append(span.content(translation))
+                                .append(pair.close);
+                        pos = span.getEnd();
+                        break;
+                    }
+                }
+            }
+            sb.append(translation, pos, translation.length());
+            return sb.toString();
+        }
     }
 
     /**
@@ -107,6 +277,24 @@ final class RstMarkupAdapter {
         ProtectedPart part = TagUtil.applyCustomProtectedParts(text, Pattern.compile(Pattern.quote(text)), null)
                 .get(0);
         part.setDetailsFromSourceFile(details);
+        return part;
+    }
+
+    /**
+     * Value of {@code org.omegat.util.StaticUtils.TAG_REPLACEMENT}, which OmegaT's XML filters use for the
+     * uniqueness and match calculation of their tags. Kept here because StaticUtils is not among the OmegaT classes
+     * this plugin uses.
+     */
+    private static final String TAG_REPLACEMENT = "\b";
+
+    /**
+     * Makes the protected part of an OmegaT tag. Like the tags of OmegaT's XML filters, a tag does not count in
+     * uniqueness and match calculation; its word count follows the "count custom tags" setting.
+     */
+    private static ProtectedPart toTagPart(String tag, String original) {
+        ProtectedPart part = toProtectedPart(tag, original);
+        part.setReplacementUniquenessCalculation(TAG_REPLACEMENT);
+        part.setReplacementMatchCalculation(TAG_REPLACEMENT);
         return part;
     }
 

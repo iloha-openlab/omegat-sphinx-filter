@@ -19,3 +19,7 @@ cp build/gettext/index.pot index.pot
 cp build/locale/ja/LC_MESSAGES/index.po index-ja.po
 rm -r build
 ```
+
+`index-ja-translated.po` is `index-ja.po` with Japanese translations of some messages, written for these
+tests. Some translations put the markup in another order than the source, or add markup the source does not
+have.
