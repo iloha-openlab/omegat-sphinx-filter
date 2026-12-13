@@ -8,7 +8,7 @@ plugins {
     id("org.omegat.gradle") version "2.0.0-rc2"
 }
 
-version = "0.0.1"
+version = "1.0.0-rc0"
 
 omegat {
     version = "6.1.1"
