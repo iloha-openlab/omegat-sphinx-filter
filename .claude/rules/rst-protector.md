@@ -18,7 +18,7 @@ final class RstInlineMarkupProtector implements InlineMarkupProtector { ... }
 record/class MarkupSpan { int start; int end; Kind kind; boolean translatableContent; String role; ... }
 ```
 
-- このパッケージは **OmegaT のクラスを import しない**。将来、本体へ部品ごと持っていくため。
+- このパッケージは **OmegaT のクラスを import しない**。OmegaT なしで単体テストでき、フィルターとの境界をはっきりさせるため。
 - OmegaT への変換（`ProtectedPart` やタグ化）はフィルター側のアダプター 1 か所に閉じ込める。
 - 設定（訳さないロール一覧、既定ロールの扱い）はコンストラクタで受け取る。
 

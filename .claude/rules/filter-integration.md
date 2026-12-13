@@ -39,9 +39,10 @@ Sphinx が生成する PO の参照コメント（`#: ../../docs/foo.rst:12`）�
 | キー | 値 | 既定 |
 |---|---|---|
 | `inlineMarkup` | `none` / `rst` / `myst` / `auto`（未知の値は `auto`） | `auto`（段階 5 までは `rst`） |
-| `rstNonTranslatableRoles`（MyST のロールにも適用） | カンマ区切り | `ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math` |
+| `rstNonTranslatableRoles`（MyST のロールにも適用） | カンマ区切り | `RoleSet.DEFAULT_NON_TRANSLATABLE_ROLES_LIST`（`ref,doc,numref,kbd,file,envvar,option,program,term,abbr,download,math,class,func,meth,attr,mod,data,const,exc,obj,samp,command,code,*:*`） |
 | `rstDefaultRole` | `protect` / `translate` | `protect` |
 | `rstCjkBoundary` | `off` / `warn` / `fix` | `off` |
 
-- 将来、本体 PoFilter のオプションに移すことを想定し、キー名は本体の既存オプションと衝突しないようにする。
+- キー名は本体 PoFilter の既存オプション（`disallowBlank` など）と衝突しないようにする。保存済みのプロジェクト設定を壊さないよう、
+  既存のキー名と値は変えない（新しい値を足すときは、未知の値の扱いを決めてテストする）。
 - `inlineMarkup=none` のときの挙動は本体 PoFilter と完全に同じにする。

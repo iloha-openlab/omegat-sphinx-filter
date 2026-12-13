@@ -45,6 +45,18 @@ POFILTER_FORMAT_MONOLINGUAL, POFILTER_FORMAT_STANDARD, POFILTER_OPTIONS_TITLE, P
 `AbstractFilter`, `FilterContext`, `Instance`, `TranslationException`, `ProtectedPart`, `SegmentProperties`,
 `TagUtil`, `PatternConsts`, `StringUtil`, `Language`, `Log`, `Core`。これ以外の内部クラスへの依存は増やさない。
 
+## 本体の修正の取り込み
+
+本フィルターは独立したプラグインとして保守するので、コピー元の PoFilter / PoOptionsDialog に本体で入った修正は自動では入らない。
+
+- OmegaT の新しいリリースが出たら、`v6.1.1` からそのリリースまでの `src/org/omegat/filters2/po/` の差分を確認する
+  （一時ディレクトリに clone して `git log v6.1.1..<tag> -- src/org/omegat/filters2/po/` と `git diff`）。
+- 取り込む修正は、機能追加と分けて 1 修正 1 コミットにし、コミットメッセージに本体の commit を書く。
+  先頭の著作権表示の「Changes:」にも追記する。
+- 取り込んだら `SphinxPoFilterCompatibilityTest`（`inlineMarkup=none` で本体と同じ出力）を、その版の本体と比べて通す。
+- 対応する OmegaT の最低版（6.1.1）を上げるときは、`build.gradle.kts` の `omegat { version }`、
+  `SphinxPoFilterPlugin` の版の確認、README の「Requirements」をそろえて変える。
+
 ## 互換性
 
 - 既存オプションのキー（`disallowBlank`, `allowEditingBlankSegment`, `skipHeader`, `autoFillInPluralStatement`, `monolingualFormat`）と挙動は変えない。

@@ -3,15 +3,18 @@
 ## このリポジトリの目的
 
 Sphinx（`sphinx-build -b gettext` / sphinx-intl）が生成する PO ファイルを OmegaT で翻訳するときに、
-msgid 内の reStructuredText（rST）インラインマークアップを保護するファイルフィルター・プラグイン。
+msgid 内の reStructuredText（rST）と MyST（Markdown）のインラインマークアップを保護するファイルフィルター・プラグイン。
 
 - 主な利用場面: QGIS-Documentation の日本語翻訳。QGIS は Transifex で翻訳しており、OmegaT は
   `tx pull` した PO を TM・用語集・機械翻訳で一括下訳し、`tx push` で戻すために使う（最初の利用者はリポジトリの作者）。
   したがって **書き出した PO が Transifex にそのまま戻せること** と **一括処理でタグやマークアップが壊れないこと** を最優先する。
 - 最初の試行対象は LinkML ドキュメントの日本語訳（rST と MyST が混在）。そのため MyST 由来のエントリーにも対応する。
-- 当面は **サードパーティ・プラグイン**として先行実装する。
-- 将来は OmegaT 本体の PO フィルターのオプション、または本体同梱モジュールとして取り込む提案に使う。
-  そのため、rST 解析部分は PO フィルターから独立した部品として作る。
+- **独立したサードパーティ・プラグイン**として開発・配布する。OmegaT 本体への取り込みは目指さない（2026-12-13 に作者が決定）。
+  理由: 二つの記法（docutils と CommonMark/markdown-it）の解析器と Sphinx 固有の処理を合わせると規模が大きく、
+  用途も Sphinx 文書の翻訳に限られるため、本体の PO フィルターのオプションとしては保守の負担に見合わない。
+  独立したプラグインなら、実データで見つかった問題を OmegaT のリリースを待たずに直して出せる。
+- 記法の解析部品（`markup`・`rst`・`myst`）は OmegaT に依存しない部品として作る。OmegaT なしで単体テストでき、
+  フィルターとの境界がはっきりするため。
 
 ## 前提となる OmegaT 本体の挙動（調査済み・変えないこと）
 
@@ -22,7 +25,7 @@ msgid 内の reStructuredText（rST）インラインマークアップを保護
 - 新しいフィルターは filters 一覧の末尾に追加され、`FilterMaster.lookupFilter` は先頭から最初に一致したものを使う。
   利用者はプロジェクトのファイルフィルター設定で内蔵「PO ファイル」を無効にして本フィルターを使う。README にこの手順を書くこと。
 - **本体のPoFilterを継承しない。** フィルターは将来、外部化されたりプラグイン化されたりする可能性があり、継承関係は安定しないため。
-  本体の PoFilter / PoOptionsDialog は **コピー** して取り込む。
+  本体の PoFilter / PoOptionsDialog は **コピー** して取り込む。コピー元に本体で入った修正の取り込みは `rules/copy-source.md` に従う。
 
 ## 名前
 
@@ -68,7 +71,7 @@ Gradle 自体は JDK 17 で動かし（spotless 8 系の要件）、コンパイ
 ## 作業ルール
 
 - 変更は小さい単位でコミットする。コミットメッセージは英語で、Conventional Commits 風にする（`feat:`, `fix:`, `test:`, `build:`, `docs:`）。
-- 本体 OmegaT に提案しやすいよう、rST 部品には OmegaT 依存を入れない。
+- 記法の解析部品（`markup`・`rst`・`myst`、判定ロジックの `check`）には OmegaT 依存を入れない（`PackageIndependenceTest` で確認）。
 - 実装で迷った仕様（rST の解釈、OmegaT の挙動）は推測で決めず、TODO コメントと PR 説明に書いて人間に確認する。
 - push や PR 作成は指示があるまでしない。
 - ライセンス: GPLv3 or later（COPYING を維持）。
